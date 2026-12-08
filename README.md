@@ -1,40 +1,94 @@
-# DSH Nav
+# DeepSeek Harness 插件推荐
 
-DeepSeek Harness 插件目录，包含搜索、分类、作者页、社区和管理后台。文件模式附带三个公开插件的历史样例，展示提示词、文献检索和浏览器工具。样例指标以条目记录的采集时间为准。
+按任务找插件，比较运行条件，找到适合自己环境的安装方式。
 
-## 本地运行
+![Node.js 24](https://img.shields.io/badge/Node.js-24-417E38) ![Next.js 16](https://img.shields.io/badge/Next.js-16-222222) ![React 19](https://img.shields.io/badge/React-19-087EA4) ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-416582)
 
-使用 Node.js 24，执行 `npm ci`、`npm run dev`，打开 <http://127.0.0.1:3213>。文件模式可直接浏览示例。运行 `npm run data:validate` 核对目录，运行 `npm run build` 构建网站。
+[项目介绍](#项目介绍) · [效果展示](#效果展示) · [快速开始](#快速开始) · [参与贡献](#参与贡献)
 
-数据库、登录和后台配置见 `.env.example`。数据库测试通过 `npm run test:db -- <命令>` 分配独立的临时 PostgreSQL。需要独立预览时使用 `npm run test:db -- --preview -- <命令>`，在独立浏览器上下文中验收登录。
+## 项目介绍
 
-## GitHub 同步到 Gitee
+这是一个面向 DeepSeek Harness 用户的中文插件目录。比如你想让 Harness 检索 Zotero 文献，可以从首页搜“文献”，点开插件看支持哪种运行入口、需要哪个版本的 Zotero、是否要开启本地 API，再按作者文档安装。
 
-日常开发只向 GitHub 提交。指定 GitHub 仓库的 `main` 收到推送并通过 `app` 检查后，工作流将本次通过检查的提交同步到 Gitee 的 `main`，并核对两端的提交 SHA。首次同步使用空的 Gitee 仓库。以后只允许快进，目标分支出现独有提交时，同步失败并保留目标分支，维护者可核对两端历史后重试。
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 找到能完成某个任务的插件 | 在首页搜插件名、用途或作者，也可以按任务分类浏览。从作者页还能找到同一作者的其他插件。 |
+| 在几个候选之间做选择 | 从目录选 2～3 个插件并排对比，逐项看运行入口、安装要求、使用限制和费用，也可以只看差异。 |
+| 确认能不能装 | 在详情页看安装前须知和来源。有安装命令时可以直接复制，需要额外配置时可继续查作者文档。 |
+| 跟进插件和反馈问题 | 收藏常用插件，查看更新。登录社区后，可以评分、评论，也可以提交插件线索或资料纠错。 |
+| 维护目录 | 维护者在独立后台审核候选、编辑条目、处理反馈，并管理目录的发布版本。 |
 
-启用前，在 GitHub 仓库设置中创建环境 `gitee-main`，将允许使用该环境的分支限制为 `main`。在环境中设置变量 `GITEE_REPOSITORY`（格式为 `所有者/仓库名`）和 `GITEE_USER`，并将同步账号的令牌保存为环境密钥 `GITEE_SYNC_TOKEN`。该账号只需对目标仓库的 `main` 有普通推送权限。最后将**仓库级** Actions 变量 `GITEE_SYNC_SOURCE_ID` 设为源 GitHub 仓库的数字 ID，以启用同步。
+## 效果展示
 
-运行 `bash .github/scripts/test-sync-main.sh` 可在本机临时仓复现首次同步、快进、重复运行和分叉拒绝。生产发布单独执行，经确认后从 Gitee 拉取已核对的提交。
+**桌面首页**可以直接搜用途。还没确定插件名时，可以从“资料检索”“写作表达”等任务入口开始。
+
+![桌面首页的搜索框、任务分类与精选插件卡片](https://oss.javaguide.cn/projects/mark-dsh-picks/01-live-homepage-desktop.png)
+
+**插件详情页**以 dsh-context 为例。标题下的“查看安装方式”通往安装区，右侧可以核对仓库、npm 包和作者资料。
+
+![dsh-context 的插件介绍、安装前须知、安装命令与来源信息](https://oss.javaguide.cn/projects/mark-dsh-picks/02-live-plugin-detail-desktop.png)
+
+截图展示的是已运营的目录。公开仓库附带三个历史样例，便于本地体验不同类型的插件。
+
+## 快速开始
+
+### 在本地浏览目录
+
+安装 Node.js 24，在终端运行以下命令。默认从仓库读取样例，浏览目录、查看详情和对比插件都可以直接体验。
+
+```bash
+git clone https://github.com/Snailclimb/xg-dsh-picks.git
+cd xg-dsh-picks
+npm ci
+npm run dev
+```
+
+打开 <http://127.0.0.1:3213>。可以搜 `dsh-prompt` 看提示词插件的安装命令，搜 `dsh-zotero` 看文献检索的本地服务要求，或搜 `BrowserSkill` 看浏览器工具。样例里的仓库指标以条目记录的采集时间为准。
+
+### 启用社区和管理后台
+
+需要保存社区评分、评论或后台账号时，再连接 PostgreSQL。以下步骤用于**自己的本地开发库**。
+
+1. 在项目根目录将 `.env.example` 复制为 `.env.local`。填写 `DSH_POSTGRES_PASSWORD`，并在 `DATABASE_URL` 中填入对应密码和端口。为 `BETTER_AUTH_SECRET` 和 `ADMIN_AUTH_SECRET` 分别生成独立密钥，可各运行一次 `openssl rand -hex 32`。
+2. 启动 Docker，然后在终端运行以下命令，等待数据库就绪、创建表并按提示设置首个后台账号。
+
+   ```bash
+   docker compose --env-file .env.local up -d --wait postgres
+   npm run db:migrate
+   npm run admin:init
+   ```
+
+3. 重新启动 `npm run dev`，打开 <http://127.0.0.1:3213/admin/login>。如需体验前台 GitHub 登录，在环境文件中配置自己的 OAuth 应用，并按模板登记回调地址。前台用户与后台人员分别登录。[环境变量模板](.env.example)
+
+### 开发校验
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run data:validate` | 检查目录数据及条目之间的引用 |
+| `npm run data:test` | 运行目录数据处理测试 |
+| `npm run lint` / `npm run typecheck` | 分别检查代码规范和 TypeScript 类型 |
+| `npm run build` | 构建网站 |
+| `npm run test:db -- --preview -- npm run community:test` | 启动独立的临时 PostgreSQL 和预览站，运行社区集成测试，结束后自动清理 |
+
+人工验收登录流程时，用 `npm run test:db -- --preview` 启动独立预览，在专用浏览器配置或独立上下文中打开 <http://127.0.0.1:3214>。验收结束按 Ctrl+C 退出。完整的提交检查见 [GitHub Actions 工作流](.github/workflows/ci.yml)。
+
+## 技术栈与项目结构
+
+| 模块 | 技术 | 对应代码 |
+| --- | --- | --- |
+| 页面与交互 | Next.js App Router、React、TypeScript、Tailwind CSS、Kubai Icons | [页面与路由](src/app/) · [界面组件](src/components/) |
+| 插件目录 | 文件模式读取随仓库提供的目录，数据库模式读取已发布版本 | [样例条目](content/plugins/editorial.json) · [目录服务](src/server/catalog/) |
+| 社区与后台 | PostgreSQL、Drizzle ORM、Better Auth，后台使用独立认证 | [社区服务](src/server/community/) · [后台服务](src/server/admin/) · [数据库迁移](drizzle/) |
+| 数据维护 | Node.js 脚本校验目录、处理候选插件和仓库指标 | [数据处理](scripts/data/) · [收录与发布](scripts/catalog/) |
+
+## 参与贡献
+
+发现值得收录的插件，请附上作者仓库和安装说明。反馈资料错误时，指出具体条目、需要修正的字段及核对来源。代码改进可以直接提交 Pull Request。[提交插件](https://github.com/Snailclimb/xg-dsh-picks/issues/new?template=plugin-submission.yml) · [资料纠错](https://github.com/Snailclimb/xg-dsh-picks/issues/new?template=data-correction.yml)
 
 ## 许可证
 
 本项目的自有代码采用 MIT 许可证，允许使用、修改、分发和商业使用。分发代码的副本或实质性部分时，请一并保留版权声明和许可声明。[MIT 许可证全文](LICENSE)
 
-### DSH Nav 名称、Logo 和品牌素材
+DSH Nav 名称、Logo、站点图标和「共生叶」徽章保留品牌权利。独立部署可使用自己的品牌，单独分发插件示意图前请联系维护者确认授权。
 
-DSH Nav 名称、Logo、站点及应用图标（`public/brand/`、`public/brand-icon.svg`）和「共生叶」社区贡献徽章（`public/community-badges/`）单独保留品牌权利，不在上述 MIT 代码授权范围内。可以使用项目名称注明代码来源。以这些标识为自己的产品或服务命名、使用官方 Logo 作为站点标识，或表示获得官方认可，请先取得相应授权。独立部署可替换为自己的名称和图标。
-
-### 其他素材与第三方声明
-
-| 素材 | 来源和使用说明 |
-| --- | --- |
-| 插件功能示意图 | `public/plugin-media/` 中的示意图和缩略图由本站绘制。单独再分发这些图片的授权范围待维护者确认。 |
-| 社区预设头像 | 采用 DiceBear 的 Critters、Sprouts、Moods 风格，原图适用 CC0 1.0。[作者、风格与生成参数](public/community-avatars/README.md) |
-| 界面图标与组件 | Kubai Icons 和 shadcn/ui 各自适用 MIT 许可，分发时保留相应声明。[Kubai Icons](design/plugin-status/assets/LICENSE-kubai.txt) · [shadcn/ui](third-party/shadcn-ui-LICENSE.md) |
-| 登录和仓库链接的品牌标志 | 微信图形取自 Simple Icons v14.0.0。GitHub Invertocat 用于标识 GitHub 登录及仓库链接。微信和 GitHub 的品牌标志分别归各自权利人，复用时应遵守相应品牌规则。[微信图标来源](https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/wechat.svg) · [Simple Icons 的 CC0 声明](https://github.com/simple-icons/simple-icons/blob/14.0.0/LICENSE.md) · [GitHub 品牌指南](https://brand.github.com/foundations/logo) |
-
-## 可选服务
-
-后台本地预览沿用 `ADMIN_AUTH_URL` 的回环地址。通过外部域名访问时，将它设为浏览器实际使用的 HTTPS 源（含非默认端口），并设置 `ADMIN_ACCESS_MODE`。选 `ip` 时配置 `DSH_ADMIN_CLIENT_IP`，选 `mtls` 时配置 `DSH_ADMIN_CLIENT_SHA256`。可信入口须覆盖所选模式的请求头，mTLS 入口还须验证客户端证书；应用端口应仅供该入口或本机访问。缺少模式或对应校验值时，外部后台保持关闭。
-
-启用微信公众号登录时提供自己的账号名、二维码文件和服务端密钥。启用插件介绍图片时，将 `NEXT_PUBLIC_PLUGIN_IMAGE_BASE` 设为自己的 HTTPS 目录并保留末尾斜线，构建和运行环境使用同一值。自动上传还需在运行环境配置 OSS 存储桶、区域和写入凭据。收录脚本在制图前校验图片目录、桶名和区域；文件模式浏览样例可保留环境模板的空值。百度统计仅在正式站已配置公开站点标识时启用。
+第三方素材按各自许可或品牌规则使用。[社区头像](public/community-avatars/README.md) · [Kubai Icons](design/plugin-status/assets/LICENSE-kubai.txt) · [shadcn/ui](third-party/shadcn-ui-LICENSE.md) · [微信图标来源](https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/wechat.svg) · [GitHub 品牌指南](https://brand.github.com/foundations/logo)
