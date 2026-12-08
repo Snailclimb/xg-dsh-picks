@@ -8,6 +8,14 @@ DeepSeek Harness 插件目录，包含搜索、分类、作者页、社区和管
 
 数据库、登录和后台配置见 `.env.example`。数据库测试通过 `npm run test:db -- <命令>` 分配独立的临时 PostgreSQL。需要独立预览时使用 `npm run test:db -- --preview -- <命令>`，在独立浏览器上下文中验收登录。
 
+## GitHub 同步到 Gitee
+
+日常开发只向 GitHub 提交。指定 GitHub 仓库的 `main` 收到推送并通过 `app` 检查后，工作流将本次通过检查的提交同步到 Gitee 的 `main`，并核对两端的提交 SHA。首次同步使用空的 Gitee 仓库。以后只允许快进，目标分支出现独有提交时，同步失败并保留目标分支，维护者可核对两端历史后重试。
+
+启用前，在 GitHub 仓库设置中创建环境 `gitee-main`，将允许使用该环境的分支限制为 `main`。在环境中设置变量 `GITEE_REPOSITORY`（格式为 `所有者/仓库名`）和 `GITEE_USER`，并将同步账号的令牌保存为环境密钥 `GITEE_SYNC_TOKEN`。该账号只需对目标仓库的 `main` 有普通推送权限。最后将**仓库级** Actions 变量 `GITEE_SYNC_SOURCE_ID` 设为源 GitHub 仓库的数字 ID，以启用同步。
+
+运行 `bash .github/scripts/test-sync-main.sh` 可在本机临时仓复现首次同步、快进、重复运行和分叉拒绝。生产发布单独执行，经确认后从 Gitee 拉取已核对的提交。
+
 ## 许可证
 
 本项目的自有代码采用 MIT 许可证，允许使用、修改、分发和商业使用。分发代码的副本或实质性部分时，请一并保留版权声明和许可声明。[MIT 许可证全文](LICENSE)

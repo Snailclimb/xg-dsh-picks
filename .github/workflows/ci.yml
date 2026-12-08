@@ -17,4 +17,48 @@ jobs:
       - run: npm run data:test
       - run: npm run typecheck
       - run: node --test deploy/test-release-probe.mjs
+      - run: bash .github/scripts/test-sync-main.sh
       - run: npm run build
+
+  sync-gitee:
+    needs: app
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.deleted == false && github.repository_id == vars.GITEE_SYNC_SOURCE_ID
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: gitee-main
+    concurrency:
+      group: sync-gitee-main
+      queue: max
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync tested commit to Gitee main
+        env:
+          GITEE_REPOSITORY: ${{ vars.GITEE_REPOSITORY }}
+          GITEE_USER: ${{ vars.GITEE_USER }}
+          GITEE_TOKEN: ${{ secrets.GITEE_SYNC_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITEE_REPOSITORY" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo 'Invalid GITEE_REPOSITORY'; exit 1; }
+          : "${GITEE_USER:?Missing GITEE_USER}" "${GITEE_TOKEN:?Missing GITEE_SYNC_TOKEN}"
+          umask 077
+          GIT_ASKPASS=$(mktemp "$RUNNER_TEMP/gitee-askpass.XXXXXX")
+          export GIT_ASKPASS
+          trap 'rm -f "$GIT_ASKPASS"' EXIT
+          cat > "$GIT_ASKPASS" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            Username*) printf '%s\n' "$GITEE_USER" ;;
+            Password*) printf '%s\n' "$GITEE_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$GIT_ASKPASS"
+          LC_ALL=C bash .github/scripts/sync-main.sh "https://gitee.com/$GITEE_REPOSITORY.git" "$GITHUB_SHA"
