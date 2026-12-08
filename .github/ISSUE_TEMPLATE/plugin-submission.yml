@@ -1,0 +1,28 @@
+name: 提交插件
+description: 提供可核对的 DeepSeek Harness 插件资料
+title: "[插件] "
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub 仓库
+      placeholder: https://github.com/owner/repository
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: 插件子目录
+      description: 插件位于仓库根目录时留空。
+  - type: input
+    id: package
+    attributes:
+      label: npm 完整包名
+      description: 无包或未知时留空。
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 用途和证据
+      description: 请说明用途，并提供 README、插件清单及安装说明的可核对位置。
+    validations:
+      required: true

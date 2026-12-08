@@ -1,0 +1,35 @@
+import { connection } from "next/server";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import ArrowRight from "kubai-icons-react/icons/arrow-right";
+import List from "kubai-icons-react/icons/list";
+import { CatalogPresentation } from "@/components/catalog-presentation";
+import { PluginIcon } from "@/components/plugin-icon";
+import { PluginToolsShell } from "@/components/plugin-tools-shell";
+import { readPublicCatalog } from "@/server/catalog/public-runtime";
+import { sharedList } from "@/server/community/plugin-lists";
+
+export const metadata = { title: "插件清单 | DeepSeek Harness" };
+export default async function Page({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
+  const catalog = await readPublicCatalog();
+  const list = await sharedList((await params).token, catalog);
+  if (!list) notFound();
+  return <PluginToolsShell><CatalogPresentation value={catalog.presentation}><article className="collection-sheet">
+    <header className="collection-cover">
+      <p className="tools-meta"><List size={18} variant="color" color="var(--violet-11)" trigger="none" aria-hidden="true" />插件清单<span>·</span>{list.entries.length} 款插件</p>
+      <h1>{list.title}</h1>
+    </header>
+    {list.entries.length === 0 && <p className="tool-empty">这份清单中的插件已下架。</p>}
+    <ol className="shared-list">{list.entries.map(({ pluginId, note }) => {
+      const plugin = catalog.publicPlugin(pluginId)!;
+      return <li key={pluginId}><div className="shared-identity">
+        <PluginIcon id={plugin.id} category={plugin.category} repositoryUrl={plugin.repositoryUrl} />
+        <div><h2><Link href={"/plugins/" + pluginId}>{plugin.name}</Link></h2><p>{plugin.author}</p></div>
+        <ArrowRight size={18} trigger="none" aria-hidden="true" />
+      </div>
+      <div className="shared-copy"><p>{plugin.shortDescription || plugin.summary}</p>
+        {note && <div className="collection-note"><strong>选用理由</strong><blockquote>{note}</blockquote></div>}</div></li>;
+    })}</ol>
+  </article></CatalogPresentation></PluginToolsShell>;
+}

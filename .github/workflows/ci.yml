@@ -1,0 +1,20 @@
+name: Check public source
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run data:validate
+      - run: npm run data:test
+      - run: npm run typecheck
+      - run: node --test deploy/test-release-probe.mjs
+      - run: npm run build

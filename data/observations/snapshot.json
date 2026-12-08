@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "repositories": {
+    "1335735813": {
+      "repository": {
+        "sourceUrl": "https://api.github.com/repositories/1335735813",
+        "fetchedAt": "2026-11-14T03:01:53.275Z",
+        "lastSuccessAt": "2026-11-14T03:01:53.275Z",
+        "status": "not-modified",
+        "errorCode": null,
+        "etag": "W/\"3b18f4c9dad6e60a46c62ae16b98c37baf47cf8d5f7c69a0d9b31925e11e405f\"",
+        "lastModified": "Sat, 14 Nov 2026 01:30:00 GMT",
+        "value": {
+          "repoId": 1335735813,
+          "canonicalRepositoryUrl": "https://github.com/FeatherHunter/dsh-prompt",
+          "owner": "FeatherHunter",
+          "stars": 157,
+          "archived": false,
+          "repositoryPushedAt": "2026-11-08T23:54:58Z",
+          "defaultBranch": "main",
+          "license": "MIT"
+        }
+      }
+    },
+    "1334739972": {
+      "repository": {
+        "sourceUrl": "https://api.github.com/repositories/1334739972",
+        "fetchedAt": "2026-11-14T02:51:18.993Z",
+        "lastSuccessAt": "2026-11-14T02:51:18.993Z",
+        "status": "ok",
+        "errorCode": null,
+        "etag": "W/\"b2db8ea1e33ade64d1cbbb93690337b1fe2436001d5cac8f25f38fa41bf2f85e\"",
+        "lastModified": "Fri, 13 Nov 2026 19:35:57 GMT",
+        "value": {
+          "repoId": 1334739972,
+          "canonicalRepositoryUrl": "https://github.com/Vncntvx/dsh-zotero",
+          "owner": "Vncntvx",
+          "stars": 75,
+          "archived": false,
+          "repositoryPushedAt": "2026-11-14T01:41:48Z",
+          "defaultBranch": "main",
+          "license": "MIT"
+        }
+      }
+    },
+    "1276665883": {
+      "repository": {
+        "sourceUrl": "https://api.github.com/repositories/1276665883",
+        "fetchedAt": "2026-11-14T02:51:19.398Z",
+        "lastSuccessAt": "2026-11-14T02:51:19.398Z",
+        "status": "ok",
+        "errorCode": null,
+        "etag": "W/\"824a16b65706fd29c4c467984124d0e1b91a35cde5d477ecce180e178cfd1e4a\"",
+        "lastModified": "Sat, 14 Nov 2026 02:01:15 GMT",
+        "value": {
+          "repoId": 1276665883,
+          "canonicalRepositoryUrl": "https://github.com/Tencent/BrowserSkill",
+          "owner": "Tencent",
+          "stars": 10385,
+          "archived": false,
+          "repositoryPushedAt": "2026-11-13T10:42:56Z",
+          "defaultBranch": "main",
+          "license": "MIT"
+        }
+      }
+    }
+  },
+  "plugins": {
+    "featherhunter-dsh-prompt": {
+      "identity": "1335735813:",
+      "npmName": "dsh-prompt",
+      "filesVersion": "0.4.41",
+      "filesReleaseTag": "v0.4.41",
+      "files": {
+        "README.md": {
+          "sourceUrl": "https://api.github.com/repos/FeatherHunter/dsh-prompt/contents/README.md?ref=ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+          "fetchedAt": "2026-11-14T03:01:58.981Z",
+          "lastSuccessAt": "2026-11-14T03:01:58.981Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"71938ca8d6d68b3b69290a71c6be3298401e6c6a\"",
+          "lastModified": "Sun, 08 Nov 2026 23:54:35 GMT",
+          "value": {
+            "path": "README.md",
+            "commitSha": "ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+            "hash": "25ea719bc4c288f5b1046f6b04ff59eae824c685aa3f0563f51916d41b6c4c83",
+            "bytes": 9384,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        },
+        "package.json": {
+          "sourceUrl": "https://api.github.com/repos/FeatherHunter/dsh-prompt/contents/package.json?ref=ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+          "fetchedAt": "2026-11-14T03:01:59.307Z",
+          "lastSuccessAt": "2026-11-14T03:01:59.307Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"2131d42d1b0165595762a776ae82239b32192ce4\"",
+          "lastModified": "Sun, 08 Nov 2026 23:54:35 GMT",
+          "value": {
+            "path": "package.json",
+            "commitSha": "ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+            "hash": "6080c6b2c6409c1354cba11dabf606a886a1c68485946a278ead94bce3f7122b",
+            "bytes": 10091,
+            "packageName": "dsh-prompt",
+            "bundlePath": "cordis.patch.yml",
+            "license": "MIT"
+          }
+        },
+        "cordis.patch.yml": {
+          "sourceUrl": "https://api.github.com/repos/FeatherHunter/dsh-prompt/contents/cordis.patch.yml?ref=ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+          "fetchedAt": "2026-11-14T03:01:59.697Z",
+          "lastSuccessAt": "2026-11-14T03:01:59.697Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"5b8ac81629fa628a4c3acb14ef16a050ec07e51b\"",
+          "lastModified": "Sun, 08 Nov 2026 23:54:35 GMT",
+          "value": {
+            "path": "cordis.patch.yml",
+            "commitSha": "ceecf58bdaabbcecf9490abbdcc2a1692cd54483",
+            "hash": "b51cb8b42dc4190c9c24f53e37ec4ed40e8af02854f907b3b5f8b735b7f61842",
+            "bytes": 294,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        }
+      },
+      "npm": {
+        "sourceUrl": "https://registry.npmjs.org/dsh-prompt",
+        "fetchedAt": "2026-11-14T03:01:54.733Z",
+        "lastSuccessAt": "2026-11-14T03:01:54.733Z",
+        "status": "not-modified",
+        "errorCode": null,
+        "etag": "\"751082e7ac75213b5536415178f96185\"",
+        "lastModified": "Mon, 02 Nov 2026 19:18:08 GMT",
+        "value": {
+          "name": "dsh-prompt",
+          "version": "0.4.41",
+          "publishedAt": "2026-11-02T19:18:06.653Z",
+          "repositoryUrl": "https://github.com/FeatherHunter/dsh-prompt",
+          "directory": "",
+          "distTags": {
+            "beta": "0.4.10-beta.1",
+            "latest": "0.4.41"
+          },
+          "dependencies": {
+            "zod": "^4.5.4",
+            "dsh-log": "^0.3.4"
+          },
+          "license": "MIT"
+        }
+      },
+      "downloads": {
+        "sourceUrl": "https://api.npmjs.org/downloads/point/last-month/dsh-prompt",
+        "fetchedAt": "2026-11-14T03:01:56.222Z",
+        "lastSuccessAt": "2026-11-14T03:01:56.222Z",
+        "status": "not-modified",
+        "errorCode": null,
+        "lastModified": "Sat, 14 Nov 2026 02:45:54 GMT",
+        "value": {
+          "name": "dsh-prompt",
+          "count": 10519,
+          "start": "2026-10-14",
+          "end": "2026-11-12"
+        }
+      }
+    },
+    "vncn-tvx-dsh-zotero": {
+      "identity": "1334739972:",
+      "npmName": "dsh-zotero",
+      "filesVersion": "1.0.1",
+      "filesReleaseTag": "v1.0.1",
+      "files": {
+        "README.md": {
+          "sourceUrl": "https://api.github.com/repos/Vncntvx/dsh-zotero/contents/README.md?ref=bd754f7b6e81005331aaf0809fd2a0474d659599",
+          "fetchedAt": "2026-11-14T05:11:16.061Z",
+          "lastSuccessAt": "2026-11-14T05:11:16.061Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"b534fa60b837263b6155aa563c8829bfc8e6b83e\"",
+          "lastModified": "Sat, 14 Nov 2026 01:27:49 GMT",
+          "value": {
+            "path": "README.md",
+            "commitSha": "bd754f7b6e81005331aaf0809fd2a0474d659599",
+            "hash": "75ce6237d99af68fe201b6d6a45c4bfa4d9e26ecdd2e8b4f3ff88253db45dabd",
+            "bytes": 12390,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        },
+        "package.json": {
+          "sourceUrl": "https://api.github.com/repos/Vncntvx/dsh-zotero/contents/package.json?ref=bd754f7b6e81005331aaf0809fd2a0474d659599",
+          "fetchedAt": "2026-11-14T05:11:16.460Z",
+          "lastSuccessAt": "2026-11-14T05:11:16.460Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"dc2ffbba448ec6a1424462e8554af5e29301a509\"",
+          "lastModified": "Sat, 14 Nov 2026 01:27:49 GMT",
+          "value": {
+            "path": "package.json",
+            "commitSha": "bd754f7b6e81005331aaf0809fd2a0474d659599",
+            "hash": "881313b34e5424d231d70cf4874a3ef1d81ade55167450859a5fad1a6a2d9167",
+            "bytes": 18436,
+            "packageName": "dsh-zotero",
+            "bundlePath": "cordis.patch.yml",
+            "license": "MIT"
+          }
+        },
+        "cordis.patch.yml": {
+          "sourceUrl": "https://api.github.com/repos/Vncntvx/dsh-zotero/contents/cordis.patch.yml?ref=bd754f7b6e81005331aaf0809fd2a0474d659599",
+          "fetchedAt": "2026-11-14T05:11:17.544Z",
+          "lastSuccessAt": "2026-11-14T05:11:17.544Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"f394538634ca14c5eeed944f3e1966af55aae5ff\"",
+          "lastModified": "Sat, 14 Nov 2026 01:27:49 GMT",
+          "value": {
+            "path": "cordis.patch.yml",
+            "commitSha": "bd754f7b6e81005331aaf0809fd2a0474d659599",
+            "hash": "c70d41204da4e60ceb47ab740742218ced059dea0cfd325fbe8b60f9de5a2fbe",
+            "bytes": 2570,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        }
+      },
+      "npm": {
+        "sourceUrl": "https://registry.npmjs.org/dsh-zotero",
+        "fetchedAt": "2026-11-14T02:51:28.742Z",
+        "lastSuccessAt": "2026-11-14T02:51:28.742Z",
+        "status": "ok",
+        "errorCode": null,
+        "etag": "W/\"47598eeea4e2c5fab4f24b527bab5a9a\"",
+        "lastModified": "Sat, 07 Nov 2026 11:55:59 GMT",
+        "value": {
+          "name": "dsh-zotero",
+          "version": "1.0.1",
+          "publishedAt": "2026-11-07T11:55:57.329Z",
+          "repositoryUrl": "https://github.com/Vncntvx/dsh-zotero",
+          "directory": "",
+          "distTags": {
+            "alpha": "1.0.0-alpha.1",
+            "latest": "1.0.1"
+          },
+          "dependencies": {
+            "zod": "4.4.3",
+            "clsx": "^2.1.1",
+            "unpdf": "^2.1.0",
+            "undici": "8.12.4",
+            "fast-xml-parser": "^5.11.2",
+            "@deepseek-ai/cosmokit": "^1.9.0",
+            "@deepseek-ai/schemastery": "^3.19.0"
+          },
+          "license": "MIT"
+        }
+      },
+      "downloads": {
+        "sourceUrl": "https://api.npmjs.org/downloads/point/last-month/dsh-zotero",
+        "fetchedAt": "2026-11-14T02:51:29.283Z",
+        "lastSuccessAt": "2026-11-14T02:51:29.283Z",
+        "status": "ok",
+        "errorCode": null,
+        "lastModified": "Sat, 14 Nov 2026 02:51:29 GMT",
+        "value": {
+          "name": "dsh-zotero",
+          "count": 9945,
+          "start": "2026-10-14",
+          "end": "2026-11-12"
+        }
+      }
+    },
+    "tencent-browserskill-dsh": {
+      "identity": "1276665883:packages/dsh-plugin-browserskill",
+      "npmName": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+      "filesVersion": "0.5.0",
+      "filesReleaseTag": "cli-v0.5.0",
+      "files": {
+        "packages/dsh-plugin-browserskill/README.md": {
+          "sourceUrl": "https://api.github.com/repos/Tencent/BrowserSkill/contents/packages/dsh-plugin-browserskill/README.md?ref=df02a21db3a54b4ab22cd02c858746ddb0698953",
+          "fetchedAt": "2026-11-14T05:11:18.389Z",
+          "lastSuccessAt": "2026-11-14T05:11:18.389Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"2a2237cc177416952d72aee8c1eee2d71239bc06\"",
+          "lastModified": "Fri, 13 Nov 2026 10:42:55 GMT",
+          "value": {
+            "path": "packages/dsh-plugin-browserskill/README.md",
+            "commitSha": "df02a21db3a54b4ab22cd02c858746ddb0698953",
+            "hash": "64fe0578bc56749b0197bb760f9e1f2419027b0abc76ec6f1fb505773f3a189e",
+            "bytes": 23112,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        },
+        "packages/dsh-plugin-browserskill/package.json": {
+          "sourceUrl": "https://api.github.com/repos/Tencent/BrowserSkill/contents/packages/dsh-plugin-browserskill/package.json?ref=df02a21db3a54b4ab22cd02c858746ddb0698953",
+          "fetchedAt": "2026-11-14T05:11:18.717Z",
+          "lastSuccessAt": "2026-11-14T05:11:18.717Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"cb377a8a0818a6721377d91b6fbe3471e5807e7a\"",
+          "lastModified": "Fri, 13 Nov 2026 10:42:55 GMT",
+          "value": {
+            "path": "packages/dsh-plugin-browserskill/package.json",
+            "commitSha": "df02a21db3a54b4ab22cd02c858746ddb0698953",
+            "hash": "c1ec65e887f70a374b6f1db11aabb8b89ad80da3604c2a47c1b963dc8ada9088",
+            "bytes": 4384,
+            "packageName": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+            "bundlePath": "cordis.patch.yml",
+            "license": "MIT"
+          }
+        },
+        "packages/dsh-plugin-browserskill/cordis.patch.yml": {
+          "sourceUrl": "https://api.github.com/repos/Tencent/BrowserSkill/contents/packages/dsh-plugin-browserskill/cordis.patch.yml?ref=df02a21db3a54b4ab22cd02c858746ddb0698953",
+          "fetchedAt": "2026-11-14T05:11:19.084Z",
+          "lastSuccessAt": "2026-11-14T05:11:19.084Z",
+          "status": "not-modified",
+          "errorCode": null,
+          "etag": "\"882eb62b96fc967727a053a8c0d5e9f2ea707581\"",
+          "lastModified": "Fri, 13 Nov 2026 10:42:55 GMT",
+          "value": {
+            "path": "packages/dsh-plugin-browserskill/cordis.patch.yml",
+            "commitSha": "df02a21db3a54b4ab22cd02c858746ddb0698953",
+            "hash": "db6134cede550afdadc2e3e026eaee8ea506058d546f2c863906f2a51c1a706a",
+            "bytes": 236,
+            "packageName": null,
+            "bundlePath": null,
+            "license": null
+          }
+        }
+      },
+      "npm": {
+        "sourceUrl": "https://registry.npmjs.org/%40wxg-prc-cpg%2Fbrowser-skill-dsh-plugin",
+        "fetchedAt": "2026-11-14T02:51:29.976Z",
+        "lastSuccessAt": "2026-11-14T02:51:29.976Z",
+        "status": "ok",
+        "errorCode": null,
+        "etag": "W/\"4e8f19a8f247cd86760fd0e6af33c45b\"",
+        "lastModified": "Thu, 12 Nov 2026 16:10:57 GMT",
+        "value": {
+          "name": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+          "version": "0.5.0",
+          "publishedAt": "2026-11-12T16:10:55.267Z",
+          "repositoryUrl": "https://github.com/Tencent/BrowserSkill",
+          "directory": "packages/dsh-plugin-browserskill",
+          "distTags": {
+            "latest": "0.5.0"
+          },
+          "dependencies": {},
+          "license": "MIT"
+        }
+      },
+      "downloads": {
+        "sourceUrl": "https://api.npmjs.org/downloads/point/last-month/%40wxg-prc-cpg%2Fbrowser-skill-dsh-plugin",
+        "fetchedAt": "2026-11-14T02:51:30.676Z",
+        "lastSuccessAt": "2026-11-14T02:51:30.676Z",
+        "status": "ok",
+        "errorCode": null,
+        "lastModified": "Sat, 14 Nov 2026 02:41:51 GMT",
+        "value": {
+          "name": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+          "count": 51187,
+          "start": "2026-10-14",
+          "end": "2026-11-12"
+        }
+      }
+    }
+  }
+}

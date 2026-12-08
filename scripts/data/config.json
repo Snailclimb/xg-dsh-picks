@@ -1,0 +1,17 @@
+{
+  "githubApiVersion": "2026-03-10",
+  "requestBudget": 300,
+  "timeBudgetMs": 600000,
+  "timeoutMs": 15000,
+  "maxFileBytes": 1048576,
+  "pagesPerQuery": 3,
+  "pageSize": 40,
+  "newCandidates": 100,
+  "minRepositoryStars": 50,
+  "githubQueries": [
+    "topic:dsh-plugin",
+    "deepseek-harness in:name,description,readme",
+    "dsh-plugin in:name,description,readme"
+  ],
+  "npmQueries": ["deepseek-harness", "dsh-plugin"]
+}

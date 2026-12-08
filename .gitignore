@@ -1,0 +1,30 @@
+node_modules/
+.next/
+*.tsbuildinfo
+*.testwrite
+.DS_Store
+next-env.d.ts
+
+.cache/data/
+reports/data/
+reports/catalog/
+data/candidates/queue.json
+.env
+.env.*
+
+.cache/batch-review-*/
+!.env.example
+# Documentation stays local; do not track docs/ contents.
+/docs/
+
+# Local evidence, uploads and private deployment files
+/data/reviews/
+/reports/
+/archive/
+/public/wechat/
+*.pem
+*.p12
+*.key
+*.dump
+*.sql.gz
+*.log

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "featherhunter-dsh-prompt",
+    "name": "dsh-prompt",
+    "author": "FeatherHunter",
+    "summary": "保存常用提示词模板，并插入对话输入框。",
+    "category": "writing",
+    "tags": [
+      "提示词模板",
+      "DSH Web / Desktop"
+    ],
+    "aliases": [
+      "prompt library",
+      "写作模板",
+      "提示词管理"
+    ],
+    "platforms": "DSH Web、DSH Desktop。操作系统范围未核对。",
+    "cost": "README 未说明独立服务费用。",
+    "requirements": "已安装 DeepSeek Harness，安装后重启当前入口。",
+    "limitations": "Web 和 Desktop 的安装配置不同。",
+    "install": {
+      "command": "dsh plugin --profile web add dsh-prompt",
+      "environment": "适用于 DSH Web，安装后重启。"
+    },
+    "featured": "prompt",
+    "infoSource": "作者 README",
+    "verification": "已收录",
+    "sourceCheckedAt": "2026-11-14",
+    "publicationStatus": "published",
+    "mapping": {
+      "repositoryUrl": "https://github.com/FeatherHunter/dsh-prompt",
+      "repoId": 1335735813,
+      "subpath": "",
+      "files": [
+        "README.md",
+        "package.json",
+        "cordis.patch.yml"
+      ],
+      "npm": {
+        "state": "confirmed",
+        "name": "dsh-prompt",
+        "note": "作者 README、仓库 package.json 与 npm latest 的包名及仓库位置一致。",
+        "checkedAt": "2026-11-14"
+      }
+    },
+    "candidateId": "sample-featherhunter-dsh-prompt",
+    "addedAt": "2026-11-14"
+  },
+  {
+    "id": "vncn-tvx-dsh-zotero",
+    "name": "dsh-zotero",
+    "author": "Vncntvx",
+    "summary": "检索 Zotero 文献、阅读笔记和 PDF，并导出引用。",
+    "category": "research",
+    "tags": [
+      "文献管理",
+      "Zotero 本地 API"
+    ],
+    "aliases": [
+      "论文阅读",
+      "参考文献",
+      "引用管理",
+      "文献阅读",
+      "bibtex"
+    ],
+    "platforms": "作者提供 Desktop 插件管理器和 CLI 两种安装入口。操作系统范围未核对。",
+    "cost": "本地读取无需 Zotero API Key，扩展服务条件另见来源。",
+    "requirements": "启动 Zotero 7 或更新的桌面版并启用本地 API，写入功能需要 Zotero 10。",
+    "limitations": "Harness 必须能访问 Zotero 本地 API。",
+    "install": {
+      "command": "dsh plugin --profile web add dsh-zotero",
+      "environment": "适用于 DSH Web，需运行 Zotero 桌面版。"
+    },
+    "featured": "library",
+    "infoSource": "作者 README",
+    "verification": "已收录",
+    "sourceCheckedAt": "2026-11-14",
+    "publicationStatus": "published",
+    "mapping": {
+      "repositoryUrl": "https://github.com/Vncntvx/dsh-zotero",
+      "repoId": 1334739972,
+      "subpath": "",
+      "files": [
+        "README.md",
+        "package.json",
+        "cordis.patch.yml"
+      ],
+      "npm": {
+        "state": "confirmed",
+        "name": "dsh-zotero",
+        "note": "作者 README、仓库 package.json 与 npm latest 的包名及仓库位置一致。",
+        "checkedAt": "2026-11-14"
+      }
+    },
+    "candidateId": "sample-vncn-tvx-dsh-zotero",
+    "addedAt": "2026-11-14"
+  },
+  {
+    "id": "tencent-browserskill-dsh",
+    "name": "BrowserSkill",
+    "author": "Tencent",
+    "summary": "在 Harness 中操作网页、填写表单并查看截图。",
+    "category": "automation",
+    "tags": [
+      "网页自动化",
+      "浏览器扩展"
+    ],
+    "aliases": [
+      "浏览器操作",
+      "网页操作",
+      "表单填写",
+      "browser automation"
+    ],
+    "platforms": "DSH Web，连接 Chrome 或 Edge 浏览器扩展。",
+    "cost": "README 未说明独立服务费用。",
+    "requirements": "安装 pnpm、bsk CLI 并连接 Chrome 或 Edge 的 BrowserSkill 扩展。",
+    "limitations": "插件、CLI 与扩展需匹配版本。作者声明的 DSH 范围为 ^0.1.5-rc.3 或 ^0.2.0-rc.1。",
+    "install": {
+      "command": "dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin",
+      "environment": "适用于 DSH Web。先连接浏览器扩展并确认 bsk 可用。"
+    },
+    "featured": "browser",
+    "infoSource": "作者 README",
+    "verification": "已收录",
+    "sourceCheckedAt": "2026-11-14",
+    "publicationStatus": "published",
+    "mapping": {
+      "repositoryUrl": "https://github.com/Tencent/BrowserSkill",
+      "repoId": 1276665883,
+      "subpath": "packages/dsh-plugin-browserskill",
+      "files": [
+        "README.md",
+        "package.json",
+        "cordis.patch.yml"
+      ],
+      "npm": {
+        "state": "confirmed",
+        "name": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+        "note": "作者 README、仓库 package.json 与 npm latest 的包名及仓库位置一致。",
+        "checkedAt": "2026-11-14"
+      }
+    },
+    "candidateId": "sample-tencent-browserskill-dsh",
+    "addedAt": "2026-11-14"
+  }
+]

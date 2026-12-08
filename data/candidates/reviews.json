@@ -1,0 +1,41 @@
+[
+  {
+    "candidateId": "sample-featherhunter-dsh-prompt",
+    "pluginId": "featherhunter-dsh-prompt",
+    "identity": {
+      "repoId": 1335735813,
+      "repositoryUrl": "https://github.com/FeatherHunter/dsh-prompt",
+      "subpath": ""
+    },
+    "status": "approved",
+    "reason": "公开示例沿用已收录条目。",
+    "reviewedAt": "2026-11-14",
+    "npmPackage": "dsh-prompt"
+  },
+  {
+    "candidateId": "sample-vncn-tvx-dsh-zotero",
+    "pluginId": "vncn-tvx-dsh-zotero",
+    "identity": {
+      "repoId": 1334739972,
+      "repositoryUrl": "https://github.com/Vncntvx/dsh-zotero",
+      "subpath": ""
+    },
+    "status": "approved",
+    "reason": "公开示例沿用已收录条目。",
+    "reviewedAt": "2026-11-14",
+    "npmPackage": "dsh-zotero"
+  },
+  {
+    "candidateId": "sample-tencent-browserskill-dsh",
+    "pluginId": "tencent-browserskill-dsh",
+    "identity": {
+      "repoId": 1276665883,
+      "repositoryUrl": "https://github.com/Tencent/BrowserSkill",
+      "subpath": "packages/dsh-plugin-browserskill"
+    },
+    "status": "approved",
+    "reason": "公开示例沿用已收录条目。",
+    "reviewedAt": "2026-11-14",
+    "npmPackage": "@wxg-prc-cpg/browser-skill-dsh-plugin"
+  }
+]

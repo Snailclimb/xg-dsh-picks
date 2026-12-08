@@ -1,0 +1,53 @@
+[
+  {
+    "id": "dsh-web",
+    "name": "DSH Web",
+    "kind": "suite",
+    "parentPluginId": "zhu1090093659-dsh-web-all",
+    "memberIds": [
+      "zhu1090093659-dsh-agents",
+      "zhu1090093659-dsh-client-ui-browser-view",
+      "zhu1090093659-dsh-client-ui-diagrams",
+      "zhu1090093659-dsh-i18n",
+      "zhu1090093659-dsh-liangshen",
+      "zhu1090093659-dsh-client-ui-market",
+      "zhu1090093659-dsh-client-ui-message-edit",
+      "zhu1090093659-dsh-client-ui-plugin-manager",
+      "zhu1090093659-dsh-remote-bridge",
+      "zhu1090093659-dsh-session-archive",
+      "zhu1090093659-dsh-client-ui-skill-explorer",
+      "zhu1090093659-dsh-ssh",
+      "zhu1090093659-dsh-client-ui-task-board",
+      "zhu1090093659-dsh-client-ui-task-board-github",
+      "zhu1090093659-dsh-client-ui-task-board-team",
+      "zhu1090093659-dsh-task-board-remote",
+      "zhu1090093659-dsh-usage",
+      "zhu1090093659-dsh-client-ui-web-ui-settings",
+      "zhu1090093659-dsh-win-bash"
+    ],
+    "standaloneIds": [
+      "zhu1090093659-dsh-client-ui-session-id"
+    ],
+    "sources": [
+      "https://github.com/zhu1090093659/dsh-web/blob/e94bb1ea6c6b996acc6839e2abadfafe3693d6c6/packages/dsh-web-all/package.json",
+      "https://github.com/zhu1090093659/dsh-web/blob/e94bb1ea6c6b996acc6839e2abadfafe3693d6c6/packages/dsh-web-all/cordis.patch.yml",
+      "https://github.com/zhu1090093659/dsh-web/blob/e94bb1ea6c6b996acc6839e2abadfafe3693d6c6/packages/dsh-session-id/README.md"
+    ],
+    "reason": "聚合包清单和补丁列出套件组件。会话 ID 辅助独立安装，未列入该版本聚合包。"
+  },
+  {
+    "id": "scriptor",
+    "name": "Scriptor",
+    "kind": "repository",
+    "memberIds": [
+      "lingfengqaq-dsh-scriptor",
+      "lingfengqaq-dsh-scriptor-retrieval",
+      "lingfengqaq-dsh-scriptor-companion"
+    ],
+    "sources": [
+      "https://github.com/lingfengQAQ/webnovel-writer/blob/f9b759fbad080285ee3f54aa5f5ad957a5956587/README.md",
+      "https://github.com/lingfengQAQ/webnovel-writer/blob/f9b759fbad080285ee3f54aa5f5ad957a5956587/packages/meta/README.md"
+    ],
+    "reason": "写作、检索、桌宠可分别安装。源码另有聚合写作和检索的完整版，未作为公开插件条目。"
+  }
+]

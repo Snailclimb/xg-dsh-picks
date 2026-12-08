@@ -1,0 +1,18 @@
+name: mark-dsh-picks-test
+services:
+  postgres:
+    image: postgres:16-alpine
+    network_mode: bridge
+    environment:
+      POSTGRES_DB: dsh_picks_test
+      POSTGRES_USER: dsh_picks_test
+      POSTGRES_PASSWORD: ${DSH_TEST_POSTGRES_PASSWORD:?Set DSH_TEST_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${DSH_TEST_POSTGRES_PORT:-55433}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dsh_picks_test -d dsh_picks_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 20

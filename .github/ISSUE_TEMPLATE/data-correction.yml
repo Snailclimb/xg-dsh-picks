@@ -1,0 +1,17 @@
+name: 纠正插件资料
+description: 报告已收录资料或来源映射的问题
+title: "[纠错] "
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: 插件名称或永久 ID
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: 问题与修正证据
+      description: 请注明有误字段、建议修正、原始资料位置及相关版本。
+    validations:
+      required: true
