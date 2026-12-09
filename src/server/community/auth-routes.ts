@@ -8,6 +8,7 @@ import { checkOrigin, jsonBody, requireViewer, response, route } from "./http";
 import { getGithubLink, isGithubLink } from "./github-link";
 import { duringBrowserAuthChange, invalidateBrowserOnAuth } from "./wechat-routes";
 import { loginInput, targetLocation } from "./login-destination";
+import { CommunityError } from "./store";
 
 export const getAuth = route(async (request: Request) => {
   if (new URL(request.url).pathname !== "/api/auth/callback/github") return response({ error: "NOT_FOUND" }, 404);
@@ -17,11 +18,10 @@ export const getAuth = route(async (request: Request) => {
   try {
     return await duringBrowserAuthChange(request, () => toNextJsHandler(auth).GET(request));
   } catch (error) {
-    // A session insert that races a suspension is refused by the database
-    // trigger. Redirect to the controlled page instead of surfacing a 500.
-    if (isSuspendedAccountError(error)) {
+    const busy = error instanceof CommunityError && error.code === "AUTH_TRANSITION_BUSY";
+    if (busy || isSuspendedAccountError(error)) {
       const target = new URL("/auth/error", communityOrigin()!);
-      target.searchParams.set("error", "ACCOUNT_SUSPENDED");
+      target.searchParams.set("error", busy ? "AUTH_TRANSITION_BUSY" : "ACCOUNT_SUSPENDED");
       return new Response(null, {
         status: 303,
         headers: {

@@ -19,6 +19,7 @@ export default async function LoginErrorPage({ searchParams }: {
 }) {
   const params = await searchParams;
   const suspended = params.error === "ACCOUNT_SUSPENDED";
+  const busy = params.error === "AUTH_TRANSITION_BUSY";
   const email = supportEmail();
   return <div className="site-shell">
     <a href="#main-content" className="skip-link">跳到主要内容</a>
@@ -40,6 +41,7 @@ export default async function LoginErrorPage({ searchParams }: {
         <p>
           {suspended
             ? "该账号已停用，无法登录或绑定。请联系维护者核验并申请恢复。"
+            : busy ? <>这个浏览器还有一次登录或退出正在处理。请稍后查看<Link href="/account">个人中心</Link>，如果仍未登录，再点「重新登录」。</>
             : "授权未完成或已过期。可以直接重试登录，完成后会尽量回到刚才的页面。"}
         </p>
         {email ? (

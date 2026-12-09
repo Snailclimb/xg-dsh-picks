@@ -35,6 +35,7 @@ export function messageFor(error: unknown) {
     if (error.status === 403) return "当前账户无法执行这项操作。";
     if (error.status === 404) return "这条内容已不可用。";
     if (error.code === "ACCOUNT_CHANGED") return "登录账号已变化，请重试。";
+    if (error.code === "AUTH_TRANSITION_BUSY") return "这个浏览器还有一次登录或退出正在处理，请稍后重试。";
     if (error.code === "REPLY_TARGET_UNAVAILABLE") return "这条评论已不可用。";
     if (error.code === "EDIT_CONFLICT") return "评论已经更新。请刷新评论后重新编辑。";
     if (error.code === "SUBMISSION_CONFLICT") return "上次提交的内容已变化，请检查列表后重试。";

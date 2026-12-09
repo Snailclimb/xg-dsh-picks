@@ -75,14 +75,21 @@ async function lockActiveUser(tx: Tx, userId: string) {
 }
 
 async function bump(tx: Tx, key: string, now: Date) {
-  await tx.insert(wechatBrowser).values({ key, generation: 1, updatedAt: now }).onConflictDoUpdate({
+  const [browser] = await tx.insert(wechatBrowser).values({ key, generation: 1, updatedAt: now }).onConflictDoUpdate({
     target: wechatBrowser.key,
     set: { generation: sql`${wechatBrowser.generation} + 1`, updatedAt: now },
-  });
+  }).returning({ transitionUntil: wechatBrowser.transitionUntil });
+  return browser;
 }
 
 export async function invalidateWechatBrowser(key: string) {
-  await database().transaction(tx => bump(tx, key, new Date()));
+  await database().transaction(async tx => {
+    const now = new Date();
+    const browser = await bump(tx, key, now);
+    if (browser.transitionUntil && browser.transitionUntil > now) {
+      throw new CommunityError(409, "AUTH_TRANSITION_BUSY");
+    }
+  });
 }
 
 export async function startBrowserTransition(key: string) {
@@ -96,7 +103,7 @@ export async function startBrowserTransition(key: string) {
       set: { generation: sql`${wechatBrowser.generation} + 1`, updatedAt: now, transitionId: id, transitionUntil },
       setWhere: or(isNull(wechatBrowser.transitionUntil), lte(wechatBrowser.transitionUntil, now)),
     }).returning({ key: wechatBrowser.key });
-  if (!started) throw new CommunityError(409, "ACCOUNT_CHANGED");
+  if (!started) throw new CommunityError(409, "AUTH_TRANSITION_BUSY");
   return async () => {
     await db.update(wechatBrowser).set({ transitionId: null, transitionUntil: null, updatedAt: new Date() })
       .where(and(eq(wechatBrowser.key, key), eq(wechatBrowser.transitionId, id)));
