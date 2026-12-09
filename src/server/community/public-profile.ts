@@ -17,6 +17,7 @@ import {
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { getContributionSummary } from "./contributions";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import { user as siteUser } from "./auth-schema";
 import { pluginListItems, pluginLists } from "./schema";
 import { CommunityError } from "./store";
@@ -384,7 +385,7 @@ export async function readPublicProfile(publicId: string, providedCatalog?: Publ
       id: siteUser.id,
       email: siteUser.email,
       image: siteUser.image,
-      approvedNickname: siteUser.approvedNickname,
+      githubName: githubName(siteUser), approvedNickname: siteUser.approvedNickname,
       profileAvatar: siteUser.profileAvatar,
       publicId: siteUser.publicId,
       profileShowFavorites: siteUser.profileShowFavorites,

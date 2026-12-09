@@ -11,6 +11,7 @@ import { loginMethods } from "./wechat-store";
 import { jsonBody, requirePublicPlugin, requireViewer, requireWriter, response, route } from "./http";
 import { CommunityError } from "./store";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import { user as siteUser } from "./auth-schema";
 import { setPublicProfileVisibility, toPublicProfileState } from "./public-profile";
 import { profileInput, publicProfile, readActivityCursor, readCursor } from "./validation";
@@ -55,7 +56,7 @@ export const patchProfile = route(async (request: Request) => {
     .returning({
       id: siteUser.id, email: siteUser.email, image: siteUser.image,
       nicknameReviewStatus,
-      approvedNickname: siteUser.approvedNickname, profileAvatar: siteUser.profileAvatar,
+      githubName: githubName(siteUser), approvedNickname: siteUser.approvedNickname, profileAvatar: siteUser.profileAvatar,
     });
   if (!updated) throw new CommunityError(401, "SIGN_IN_REQUIRED");
   return response(ownProfile(updated, updated.nicknameReviewStatus));

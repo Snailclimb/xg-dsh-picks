@@ -7,6 +7,7 @@ import { renewSessionIfDue } from "../session-renewal";
 import { isSuspendedAccountError } from "./account-status";
 import { authConfigured, communityOrigin, githubCredentials } from "./config";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import * as schema from "./auth-schema";
 import { wechatAuthPlugin } from "./wechat-auth-plugin";
 
@@ -23,7 +24,7 @@ function createAuth() {
     secret: process.env.BETTER_AUTH_SECRET!.trim(),
     database: drizzleAdapter(database(), { provider: "pg", schema, transaction: true }),
     plugins: [wechatAuthPlugin],
-    socialProviders: github ? { github } : {},
+    socialProviders: github ? { github: { ...github, overrideUserInfoOnSignIn: true } } : {},
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     rateLimit: { enabled: true, storage: "database" },
     session: { ...sessionLifetime, cookieCache: { enabled: false } },
@@ -51,6 +52,16 @@ function createAuth() {
      * the authoritative guard when a suspension commits concurrently.
      */
     databaseHooks: {
+      user: {
+        update: {
+          before: async (changes, ctx) => {
+            // Keep the identity email of a linked account when refreshing its GitHub name and avatar.
+            if (ctx?.path === "/callback/:id" && ctx.params?.id === "github" && "name" in changes) {
+              return { data: { ...changes, email: undefined, emailVerified: undefined } };
+            }
+          },
+        },
+      },
       session: {
         create: {
           before: async (session, context) => {
@@ -127,14 +138,14 @@ export async function readSession(request: Request, responseHeaders?: Headers) {
     query: { disableCookieCache: true, disableRefresh: true },
   });
   if (!current) return null;
-  const [row] = await database().select({ status: schema.user.status, nicknameReviewStatus }).from(schema.user)
+  const [row] = await database().select({ status: schema.user.status, githubName: githubName(schema.user), nicknameReviewStatus }).from(schema.user)
     .where(eq(schema.user.id, current.user.id)).limit(1);
   if (!row || row.status !== "active") return null;
   const expiresAt = await renewSessionIfDue(current.session.expiresAt, responseHeaders,
     () => auth.api.getSession({ headers: request.headers, returnHeaders: true }));
   if (!expiresAt) return null;
   current.session.expiresAt = expiresAt;
-  return { ...current, nicknameReviewStatus: row.nicknameReviewStatus };
+  return { ...current, user: { ...current.user, githubName: row.githubName }, nicknameReviewStatus: row.nicknameReviewStatus };
 }
 
 export async function sessionUser(request: Request) {

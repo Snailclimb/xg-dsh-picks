@@ -20,13 +20,16 @@ export const profileInput = z.strictObject({
 
 export function publicProfile(row: {
   id: string; email: string;
-  image?: string | null; approvedNickname?: string | null; profileAvatar?: string | null;
+  image?: string | null; githubName?: string | null; approvedNickname?: string | null; profileAvatar?: string | null;
 }): PublicProfile {
   const defaults = defaultWechatProfile(row.id);
-  const name = row.approvedNickname ?? defaults.name;
+  const wechat = row.email.endsWith(wechatAccountEmailSuffix);
+  const image = avatarUrl(row.image);
+  const legacyWechatName = wechat && !image && row.githubName === "公众号用户";
+  const providerName = legacyWechatName ? undefined : row.githubName?.trim();
   return {
-    name,
-    image: avatarUrl(row.image) ?? (row.email.endsWith(wechatAccountEmailSuffix) ? defaults.image : null),
+    name: row.approvedNickname ?? (providerName || defaults.name),
+    image: image ?? (wechat ? defaults.image : null),
     ...(isAvatarPreset(row.profileAvatar) && { avatarPreset: row.profileAvatar }),
   };
 }

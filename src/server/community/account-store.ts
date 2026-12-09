@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import type { AccountTab, ActivityPage, ActivityRow } from "../../lib/community";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import { archivePublicVersions, deliverUpdates } from "./plugin-updates";
 import { comments, favorites, ratings, user } from "./schema";
 import { publicProfile, writeActivityCursor, type ActivityCursor } from "./validation";
@@ -62,7 +63,7 @@ export async function activity(userId: string, tab: Exclude<AccountTab, "profile
     const result = await db.select({
       id: comments.id, pluginId: comments.pluginId, rootId: comments.rootId, status: comments.status,
       at: comments.createdAt,
-      targetAuthor: { id: targetUser.id, email: targetUser.email, approvedNickname: targetUser.approvedNickname },
+      targetAuthor: { id: targetUser.id, email: targetUser.email, githubName: githubName(targetUser), approvedNickname: targetUser.approvedNickname },
       summary: sql<string | null>`case when ${comments.status} = 'visible' then left(${comments.body}, 160) end`,
     }).from(comments).leftJoin(target, and(eq(target.id, comments.replyToId), eq(target.status, "visible")))
       .leftJoin(targetUser, eq(targetUser.id, target.userId))

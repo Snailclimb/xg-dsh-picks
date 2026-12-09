@@ -5,6 +5,7 @@ import { publicProfileHref } from "../../lib/public-profile";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { favoriteIds } from "./account-store";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import { jsonBody, requireViewer, requireWriter, response, route } from "./http";
 import { pluginListItems as items, pluginLists as lists, user } from "./schema";
 import { CommunityError } from "./store";
@@ -48,7 +49,7 @@ export async function sharedList(token: string, catalog: Catalog): Promise<Share
     id: lists.id, title: lists.title, shareToken: lists.shareToken, listedOnProfile: lists.listedOnProfile, revision: lists.revision,
     pluginId: items.pluginId, note: items.note,
     ownerId: user.id, ownerEmail: user.email, ownerImage: user.image,
-    ownerApprovedNickname: user.approvedNickname, ownerProfileAvatar: user.profileAvatar,
+    ownerGithubName: githubName(user), ownerApprovedNickname: user.approvedNickname, ownerProfileAvatar: user.profileAvatar,
     ownerProfilePublic: user.profilePublic, ownerPublicId: user.publicId,
   }).from(lists)
     .innerJoin(user, and(eq(user.id, lists.ownerId), eq(user.status, "active")))
@@ -71,7 +72,7 @@ export async function sharedList(token: string, catalog: Catalog): Promise<Share
         id: first.ownerId,
         email: first.ownerEmail,
         image: first.ownerImage,
-        approvedNickname: first.ownerApprovedNickname,
+        githubName: first.ownerGithubName, approvedNickname: first.ownerApprovedNickname,
         profileAvatar: first.ownerProfileAvatar,
       }),
       profileHref: publicProfileHref(first.ownerPublicId),

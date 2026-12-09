@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Comment, CommentThread, CommunityFeed, LocatedDiscussion, ReplyPage } from "../../lib/community";
 import { publicProfileHref } from "../../lib/public-profile";
 import { database } from "./db";
+import { githubName } from "./github-profile";
 import { contributionLevelFor } from "./contributions";
 import { ratingAggregates, ratingSummary } from "./rating-aggregate";
 import { comments, ratings, user } from "./schema";
@@ -23,12 +24,12 @@ const fields = {
   experience: comments.experience, revision: comments.revision, createdAt: comments.createdAt,
   updatedAt: comments.updatedAt,
   author: {
-    id: user.id, email: user.email, image: user.image, approvedNickname: user.approvedNickname, profileAvatar: user.profileAvatar,
+    id: user.id, email: user.email, image: user.image, githubName: githubName(user), approvedNickname: user.approvedNickname, profileAvatar: user.profileAvatar,
     status: user.status, profilePublic: user.profilePublic, publicId: user.publicId,
   },
   contributionLevel: contributionLevelFor(sql`"user"."id"`),
   targetId: target.id,
-  targetAuthor: { id: targetUser.id, email: targetUser.email, approvedNickname: targetUser.approvedNickname },
+  targetAuthor: { id: targetUser.id, email: targetUser.email, githubName: githubName(targetUser), approvedNickname: targetUser.approvedNickname },
 };
 
 function selectDiscussion(db: Reader) {
