@@ -55,7 +55,8 @@ export type CommunityMe = {
 };
 
 export type LoginProviders = { github: boolean; wechat: { name: string; qr: string } | null };
-export type AccountViewer = Viewer & { contributionLevel: ContributionLevel; joinedAt: string };
+export type OwnProfile = PublicProfile & { nicknameReview?: { status: "pending" | "rejected" } };
+export type AccountViewer = Viewer & OwnProfile & { contributionLevel: ContributionLevel; joinedAt: string };
 export type AccountSession = {
   loginAvailable: boolean;
   loginProviders?: LoginProviders;

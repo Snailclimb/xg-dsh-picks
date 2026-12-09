@@ -133,6 +133,8 @@ export const auditActions = [
   "site_user.suspend",
   "site_user.resume",
   "site_user.sessions.revoke",
+  "nickname.approve",
+  "nickname.reject",
   "feedback.accept",
   "feedback.resolve",
   "feedback.reject",

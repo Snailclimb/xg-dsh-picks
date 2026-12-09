@@ -1,10 +1,10 @@
 import { accountLimit } from "./account-limits";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readPublicCatalog } from "../catalog/public-runtime";
-import type { AccountSession } from "../../lib/community";
+import type { AccountSession, OwnProfile } from "../../lib/community";
 import { activity, favoriteIds, importFavorites, setFavorite } from "./account-store";
-import { readSession } from "./auth";
+import { nicknameReviewStatus, readSession } from "./auth";
 import { contributionHistory, getContributionSummary } from "./contributions";
 import { loginProviders } from "./wechat-config";
 import { loginMethods } from "./wechat-store";
@@ -14,9 +14,14 @@ import { database } from "./db";
 import { user as siteUser } from "./auth-schema";
 import { profileInput, publicProfile, readActivityCursor, readCursor } from "./validation";
 
+function ownProfile(user: Parameters<typeof publicProfile>[0], status: "pending" | "rejected" | null): OwnProfile {
+  return { ...publicProfile(user), ...(status && { nicknameReview: { status } }) };
+}
+
 export const getSession = route(async (request: Request) => {
   const headers = new Headers();
-  const user = (await readSession(request, headers))?.user;
+  const session = await readSession(request, headers);
+  const user = session?.user;
   const providers = loginProviders();
   const account = user ? await Promise.all([
     loginMethods(process.env.WECHAT_APP_ID?.trim(), user.id), favoriteIds(user.id), getContributionSummary(user.id),
@@ -26,7 +31,7 @@ export const getSession = route(async (request: Request) => {
     loginProviders: providers,
     loginMethods: account?.[0],
     viewer: user && account ? {
-      id: user.id, ...publicProfile(user), contributionLevel: account[2].level, joinedAt: user.createdAt.toISOString(),
+      id: user.id, ...ownProfile(user, session.nicknameReviewStatus), contributionLevel: account[2].level, joinedAt: user.createdAt.toISOString(),
     } : null,
     favoriteIds: account?.[1] ?? [],
   } satisfies AccountSession, 200, headers);
@@ -36,14 +41,22 @@ export const patchProfile = route(async (request: Request) => {
   const id = await requireWriter(request);
   await accountLimit(id, "profile");
   const { name, avatarPreset } = profileInput.parse(await jsonBody(request));
-  const [updated] = await database().update(siteUser).set({ profileName: name, profileAvatar: avatarPreset })
+  const [updated] = await database().update(siteUser).set({
+    ...(name !== undefined && {
+      requestedNickname: name,
+      nicknameRequestId: sql`case when ${siteUser.requestedNickname} = ${name}
+        then coalesce(${siteUser.nicknameRequestId}, gen_random_uuid()) else gen_random_uuid() end`,
+    }),
+    profileAvatar: avatarPreset,
+  })
     .where(and(eq(siteUser.id, id), eq(siteUser.status, "active")))
     .returning({
-      id: siteUser.id, email: siteUser.email, name: siteUser.name, image: siteUser.image,
-      profileName: siteUser.profileName, profileAvatar: siteUser.profileAvatar,
+      id: siteUser.id, email: siteUser.email, image: siteUser.image,
+      nicknameReviewStatus,
+      approvedNickname: siteUser.approvedNickname, profileAvatar: siteUser.profileAvatar,
     });
   if (!updated) throw new CommunityError(401, "SIGN_IN_REQUIRED");
-  return response(publicProfile(updated));
+  return response(ownProfile(updated, updated.nicknameReviewStatus));
 });
 
 export const getContributions = route(async (request: Request) => {

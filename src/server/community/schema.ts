@@ -52,7 +52,7 @@ export const comments = pgTable("community_comment", {
   replyToId: uuid("reply_to_id"),
   body: text(),
   experience: experience(),
-  status: commentStatus().notNull().default("visible"),
+  status: commentStatus().notNull().default("pending"),
   submissionKey: uuid("submission_key").notNull(),
   submissionHash: varchar("submission_hash", { length: 64 }).notNull(),
   revision: integer().notNull().default(1),

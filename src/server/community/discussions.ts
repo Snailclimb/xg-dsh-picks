@@ -17,13 +17,14 @@ const targetUser = alias(user, "reply_target_user");
 const reply = alias(comments, "visible_reply");
 
 const fields = {
-  pluginId: comments.pluginId, id: comments.id, rootId: comments.rootId, status: comments.status, body: comments.body,
+  pluginId: comments.pluginId, id: comments.id, rootId: comments.rootId, status: comments.status,
+  body: sql<string | null>`case when ${comments.status} = 'visible' then ${comments.body} end`,
   experience: comments.experience, revision: comments.revision, createdAt: comments.createdAt,
   updatedAt: comments.updatedAt,
-  author: { id: user.id, email: user.email, name: user.name, image: user.image, profileName: user.profileName, profileAvatar: user.profileAvatar },
+  author: { id: user.id, email: user.email, image: user.image, approvedNickname: user.approvedNickname, profileAvatar: user.profileAvatar },
   contributionLevel: contributionLevelFor(sql`"user"."id"`),
   targetId: target.id,
-  targetAuthor: { id: targetUser.id, email: targetUser.email, name: targetUser.name, profileName: targetUser.profileName },
+  targetAuthor: { id: targetUser.id, email: targetUser.email, approvedNickname: targetUser.approvedNickname },
 };
 
 function selectDiscussion(db: Reader) {

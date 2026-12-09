@@ -1,3 +1,4 @@
+import { commentReviewLabels } from "../community/nickname-policy";
 import { reportFingerprint } from "../community/report-version";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -61,6 +62,7 @@ export async function moderationPage(mode: QueueMode, cursor: string | null) {
   const catalog = visible.length ? await readOptionalPublicCatalog() : null;
   const reasons = mode === "comments" || !visible.length ? undefined : await firstReceipts(visible.map(row => row.id), mode === "recent");
   const items = visible.map(row => ({
+    termLabels: mode === "comments" && row.body ? commentReviewLabels(row.body) : [],
     reasons: receiptPage(reasons?.get(row.id) ?? []),
     id: row.id, status: row.status, body: row.body, revision: row.revision, createdAt: row.createdAt.toISOString(),
     pluginName: catalog?.publicPlugin(row.pluginId)?.name ?? row.pluginId,

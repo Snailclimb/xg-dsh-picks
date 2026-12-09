@@ -151,9 +151,11 @@ function ActivityList({ tab, page, problem, busy, waiting, onRetry, onMore, chil
         <div className="account-comment-main">
           <div className="account-comment-meta"><span className="account-comment-plugin">{row.plugin.name}</span><time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time></div>
           {row.rootId && <p className="account-reply-context">回复 {row.replyTo ?? "原评论"}</p>}
-          {row.status === "pending" && <span>待审核</span>}
-          {row.status === "rejected" && <span>审核未通过</span>}
-          <p className="account-comment-text">{row.summary ?? (row.status === "deleted" ? "评论已删除" : "评论不可见")}</p>
+          {row.status === "pending" && <p className="account-comment-text">待审核</p>}
+          {row.status === "rejected" && <p className="account-comment-text">审核未通过</p>}
+          {row.status !== "pending" && row.status !== "rejected" && (
+            <p className="account-comment-text">{row.summary ?? (row.status === "deleted" ? "评论已删除" : "评论不可见")}</p>
+          )}
           <Link className="account-comment-link" href={href} aria-label={`${visible ? "查看" : "查看插件"} ${row.plugin.name}${visible ? "的讨论" : ""}`}>{visible ? "查看讨论" : "查看插件"}<ArrowRight size={16} variant="soft" trigger="none" aria-hidden="true" /></Link>
         </div>
       </article>;

@@ -16,6 +16,7 @@ const errors: Record<string, string> = {
   CONTRIBUTION_DUPLICATE: "这项贡献已有采纳记录。",
   SENIOR_CONTRIBUTION_REQUIRED: "请先确认账号正常，并已有采纳记录。",
   SENIOR_ALREADY_REVIEWED: "等级已在别处更新，请刷新后核对。",
+  NICKNAME_REVIEW_CONFLICT: "这份昵称申请已处理或已被替换，请核对最新申请。",
   COMMENT_REVIEW_CONFLICT: "评论版本或审核状态已变化，请刷新后核对。",
 };
 
@@ -42,6 +43,7 @@ function useReview(path: string) {
       else router.refresh();
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 409) {
+        if (error.code === "NICKNAME_REVIEW_CONFLICT") router.refresh();
         toast(errors[error.code] ?? "记录已在别处更新，请核对最新状态。");
         if (path.startsWith("/admin/api/reports/")) await client.invalidateQueries({ queryKey: ["moderation", "queue"] });
         if (path.startsWith("/admin/api/feedback/")) {
@@ -133,12 +135,16 @@ export function SeniorContributionReview({ id, confirmed, canConfirm }: { id: st
   </form>;
 }
 
-export function PendingCommentActions({ id, revision }: { id: string; revision: number }) {
-  const { save, busy, saved, problem } = useReview("/admin/api/reports/" + id);
+export function PendingReviewActions({ id, revision }: { id: string; revision?: number }) {
+  const nickname = revision === undefined;
+  const { save, busy, saved, problem } = useReview((nickname ? "/admin/api/nicknames/" : "/admin/api/reports/") + id);
+  function decide(action: "approve" | "reject") {
+    return save(revision === undefined ? { action } : { action, revision });
+  }
   return <div aria-busy={busy}>
     {saved ? <p className="admin-meta" role="status">已处理</p> : <div className="admin-inline-stats">
-      <Button type="button" disabled={busy} onClick={() => void save({ action: "approve", revision })}>通过并发布</Button>
-      <Button type="button" variant="ghost" disabled={busy} onClick={() => void save({ action: "reject", revision })}>拒绝</Button>
+      <Button type="button" disabled={busy} onClick={() => void decide("approve")}>通过并发布</Button>
+      <Button type="button" variant="ghost" disabled={busy} onClick={() => void decide("reject")}>拒绝</Button>
     </div>}
     {problem && <p className="admin-form-error" role="alert">{problem}</p>}
   </div>;

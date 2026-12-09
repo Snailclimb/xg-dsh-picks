@@ -19,14 +19,14 @@ export const profileInput = z.strictObject({
 }).refine(input => input.name !== undefined || input.avatarPreset !== undefined);
 
 export function publicProfile(row: {
-  id: string; email: string; name: string;
-  image?: string | null; profileName?: string | null; profileAvatar?: string | null;
+  id: string; email: string;
+  image?: string | null; approvedNickname?: string | null; profileAvatar?: string | null;
 }): PublicProfile {
-  const defaults = row.email.endsWith(wechatAccountEmailSuffix) ? defaultWechatProfile(row.id) : undefined;
-  const name = row.name === "公众号用户" && defaults ? defaults.name : row.name;
+  const defaults = defaultWechatProfile(row.id);
+  const name = row.approvedNickname ?? defaults.name;
   return {
-    name: row.profileName ?? name,
-    image: avatarUrl(row.image) ?? defaults?.image ?? null,
+    name,
+    image: avatarUrl(row.image) ?? (row.email.endsWith(wechatAccountEmailSuffix) ? defaults.image : null),
     ...(isAvatarPreset(row.profileAvatar) && { avatarPreset: row.profileAvatar }),
   };
 }

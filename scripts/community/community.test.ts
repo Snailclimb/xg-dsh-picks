@@ -7,6 +7,7 @@ import { comments, moderationLog, ratings, reports, session } from "../../src/se
 import { moderateComment } from "../../src/server/community/store";
 import type { CommunityFeed, CommunityMe } from "../../src/lib/community";
 import { returnDirectoryHref } from "../../src/lib/plugin-links";
+import { defaultWechatProfile } from "../../src/server/community/wechat-profile";
 import { githubCredentials } from "../../src/server/community/config";
 import { approveFixtureComment, assertTestEnvironment, makeTestUser, testSessions } from "./test-sessions";
 
@@ -119,7 +120,7 @@ test("ratings aggregate two users, preserve uniqueness, allow change and removal
   assert.deepEqual((await read()).rating, { average: 4.5, count: 2 });
   const mine = await request(path("me"), { cookie: cookie(second) });
   assert.equal(mine.body.rating, 4);
-  assert.equal(mine.body.viewer.name, "测试乙");
+  assert.equal(mine.body.viewer.name, defaultWechatProfile(second.user.id).name);
   assert.ok(!JSON.stringify(mine.body).includes(second.user.email));
   assert.equal((await request(path("rating"), { method: "DELETE", cookie: cookie(first) })).result.status, 200);
   assert.deepEqual((await read()).rating, { average: 4, count: 1 });

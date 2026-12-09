@@ -26,7 +26,7 @@ const groups = [
   ] },
   { label: "社区治理", icon: Shield, links: [
     { href: "/admin/feedback", label: "社区反馈" },
-    { href: "/admin/reports", label: "评论审核" },
+    { href: "/admin/reports", label: "社区审核" },
   ] },
   { label: "发布与运维", icon: Activity, links: [
     { href: "/admin/updates", label: "插件更新" },

@@ -8,7 +8,7 @@ import { beijingDate } from "@/lib/metrics";
 import { Button } from "../ui/button";
 import { adminApi } from "./api";
 import { AdminEmpty } from "./chrome";
-import { PendingCommentActions, ReportReview } from "./contribution-review";
+import { PendingReviewActions, ReportReview } from "./contribution-review";
 
 type Page = Awaited<ReturnType<typeof moderationPage>>;
 function read<T>(mode: QueueMode, cursor: string | null, signal: AbortSignal, comment?: string) {
@@ -42,7 +42,8 @@ export function ModerationQueue({ mode, initial }: { mode: QueueMode; initial: P
       <h2 className="admin-card-title">{row.pluginName}</h2><time dateTime={row.createdAt}>{beijingDate(row.createdAt)}</time>
       {mode !== "comments" && row.href && <Link href={row.href} className="admin-link">打开公开讨论</Link>}
       <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.body ?? "评论内容已删除"}</p>
-      {mode === "comments" ? <PendingCommentActions key={row.revision} id={row.id} revision={row.revision} />
+      {row.termLabels.length > 0 && <p className="admin-meta">词库提示 · {row.termLabels.join("、")}</p>}
+      {mode === "comments" ? <PendingReviewActions key={row.revision} id={row.id} revision={row.revision} />
         : <><Reasons row={row} mode={mode} />{row.status !== "deleted" && (row.pending || row.status === "hidden") &&
           <ReportReview key={row.groupVersion} id={row.id} groupVersion={row.groupVersion!} hidden={row.status === "hidden"}
             pending={row.pending} canHide={row.status === "visible" || row.status === "hidden"} />}</>}

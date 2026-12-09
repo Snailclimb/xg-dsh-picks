@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth/minimal";
 import { APIError } from "better-auth/api";
@@ -9,6 +9,11 @@ import { authConfigured, communityOrigin, githubCredentials } from "./config";
 import { database } from "./db";
 import * as schema from "./auth-schema";
 import { wechatAuthPlugin } from "./wechat-auth-plugin";
+
+export const nicknameReviewStatus = sql<"pending" | "rejected" | null>`case
+  when ${schema.user.nicknameRequestId} is not null then 'pending'
+  when ${schema.user.requestedNickname} is not null then 'rejected'
+  end`;
 
 function createAuth() {
   const github = githubCredentials();
@@ -30,7 +35,7 @@ function createAuth() {
      */
     user: {
       additionalFields: {
-        profileName: { type: "string", required: false, input: false },
+        approvedNickname: { type: "string", required: false, input: false },
         profileAvatar: { type: "string", required: false, input: false },
         status: { type: "string", required: false, input: false },
         suspendedAt: { type: "date", required: false, input: false },
@@ -119,14 +124,14 @@ export async function readSession(request: Request, responseHeaders?: Headers) {
     query: { disableCookieCache: true, disableRefresh: true },
   });
   if (!current) return null;
-  const [row] = await database().select({ status: schema.user.status }).from(schema.user)
+  const [row] = await database().select({ status: schema.user.status, nicknameReviewStatus }).from(schema.user)
     .where(eq(schema.user.id, current.user.id)).limit(1);
   if (!row || row.status !== "active") return null;
   const expiresAt = await renewSessionIfDue(current.session.expiresAt, responseHeaders,
     () => auth.api.getSession({ headers: request.headers, returnHeaders: true }));
   if (!expiresAt) return null;
   current.session.expiresAt = expiresAt;
-  return current;
+  return { ...current, nicknameReviewStatus: row.nicknameReviewStatus };
 }
 
 export async function sessionUser(request: Request) {

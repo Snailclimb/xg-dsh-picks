@@ -37,21 +37,44 @@ test("signed-in members can change the public profile on existing comments and r
     assert.equal((await edit({ name: "   " })).status, 400);
     assert.equal((await edit({ name: "甲".repeat(25) })).status, 400);
 
+    const oldName = "已通过的昵称";
+    await database().update(user).set({ approvedNickname: oldName }).where(eq(user.id, owner.user.id));
     const saved = await edit({ name: "  新昵称  ", avatarPreset: "cat" });
     assert.equal(saved.status, 200);
-    assert.deepEqual(await saved.json(), { name: "新昵称", image, avatarPreset: "cat" });
+    const savedText = await saved.text();
+    assert.doesNotMatch(savedText, /新昵称/);
+    const nicknameReview = { status: "pending" };
+    assert.deepEqual(JSON.parse(savedText), { name: oldName, image, avatarPreset: "cat", nicknameReview });
 
-    const session: AccountSession = await (await fetch(origin + "/api/account/session", { headers: { Cookie: cookie } })).json();
+    const sessionRes = await fetch(origin + "/api/account/session", { headers: { Cookie: cookie } });
+    const sessionText = await sessionRes.text();
+    assert.doesNotMatch(sessionText, /新昵称/);
+    const session: AccountSession = JSON.parse(sessionText);
     assert.equal(session.viewer?.id, owner.user.id);
-    assert.equal(session.viewer?.name, "新昵称");
+    assert.equal(session.viewer?.name, oldName);
+    assert.deepEqual(session.viewer?.nicknameReview, nicknameReview);
     assert.equal(session.viewer?.avatarPreset, "cat");
     assert.equal(session.viewer?.joinedAt, joinedAt.toISOString());
     const community: CommunityFeed = await (await fetch(origin + pluginPath + "/community")).json();
     const previous = community.comments.find(row => row.id === id);
     assert.equal(previous?.status, "visible");
     if (previous?.status !== "visible") throw new Error("Comment missing");
-    assert.equal(previous.author.name, "新昵称");
+    assert.equal(previous.author.name, oldName);
     assert.equal(previous.author.avatarPreset, "cat");
+
+    // Private requests must not leak through the replying member's activity.
+    const reply = await fetch(origin + pluginPath + "/comments", {
+      method: "POST", body: JSON.stringify({ body: "资料回复测试", replyToId: id }),
+      headers: { Origin: origin, "Content-Type": "application/json", Cookie: another.login.headers.get("cookie")!, "Idempotency-Key": randomUUID() },
+    });
+    assert.equal(reply.status, 201);
+    const replyId = (await reply.json()).id;
+    const activity = await fetch(origin + "/api/account/activity?tab=comments", { headers: another.login.headers });
+    assert.equal(activity.status, 200);
+    assert.equal((await activity.json()).rows.find((row: { id: string }) => row.id === replyId).replyTo, oldName);
+    const located = await fetch(origin + "/api/comments/" + id + "/discussion");
+    assert.equal(located.status, 200);
+    assert.equal((await located.json()).thread.author.name, oldName);
 
     const preset = await edit({ avatarPreset: "cactus" });
     assert.equal(preset.status, 200);
@@ -61,7 +84,7 @@ test("signed-in members can change the public profile on existing comments and r
     const customAvatar = "dicebear1:cactus:wink:mint";
     const custom = await edit({ avatarPreset: customAvatar });
     assert.equal(custom.status, 200);
-    assert.deepEqual(await custom.json(), { name: "新昵称", image, avatarPreset: customAvatar });
+    assert.deepEqual(await custom.json(), { name: oldName, image, avatarPreset: customAvatar, nicknameReview });
     const refreshed: AccountSession = await (await fetch(origin + "/api/account/session", { headers: { Cookie: cookie } })).json();
     assert.equal(refreshed.viewer?.avatarPreset, customAvatar);
     const refreshedCommunity: CommunityFeed = await (await fetch(origin + pluginPath + "/community")).json();
@@ -72,7 +95,7 @@ test("signed-in members can change the public profile on existing comments and r
 
     const restored = await edit({ avatarPreset: null });
     assert.equal(restored.status, 200);
-    assert.deepEqual(await restored.json(), { name: "新昵称", image });
+    assert.deepEqual(await restored.json(), { name: oldName, image, nicknameReview });
     const [identity] = await database().select().from(user).where(eq(user.id, owner.user.id));
     assert.equal(identity.name, "原昵称");
     assert.equal(identity.image, image);

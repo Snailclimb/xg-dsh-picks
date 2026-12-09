@@ -20,7 +20,7 @@ async function accept() {
     const pluginId = "featherhunter-dsh-prompt";
     const base = Date.now() - 100_000;
     const row = (n: number) => ({
-      id: randomUUID(), pluginId, userId: viewer.user.id, body: "验收评论 " + n,
+      id: randomUUID(), pluginId, userId: viewer.user.id, status: "visible" as const, body: "验收评论 " + n,
       createdAt: new Date(base + n * 1000), submissionKey: randomUUID(), submissionHash: "a".repeat(64),
     });
     const roots = Array.from({ length: 45 }, (_, index) => row(index));

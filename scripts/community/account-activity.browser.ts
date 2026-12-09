@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { publicPlugins } from "../../src/data/public-catalog";
+import { closeCatalogDatabase } from "../../src/server/catalog/db";
+import { readPublicCatalog } from "../../src/server/catalog/public-runtime";
 import { database, closeDatabase } from "../../src/server/community/db";
 import { comments, ratings } from "../../src/server/community/schema";
 import { assertTestEnvironment, makeTestUser, testSessions } from "./test-sessions";
@@ -22,11 +23,12 @@ async function accept() {
     const page = await context.newPage();
     const detail = await context.newPage();
     const userId = viewer.user.id;
-    const plugins = publicPlugins.slice(0, 22);
+    const plugins = (await readPublicCatalog()).publicPlugins.slice(0, 22);
+    assert.equal(plugins.length, 22, "Pagination fixture requires at least 22 public plugins");
     const plugin = plugins[0];
     const start = Date.now() - 100_000;
     const records = Array.from({ length: 42 }, (_, i) => ({
-      id: randomUUID(), pluginId: plugin.id, userId, body: "历史评论 " + (i + 1),
+      id: randomUUID(), pluginId: plugin.id, userId, status: "visible" as const, body: "历史评论 " + (i + 1),
       createdAt: new Date(start + i * 1000), submissionKey: randomUUID(), submissionHash: "a".repeat(64),
     }));
     await database().insert(comments).values(records);
@@ -82,8 +84,8 @@ async function accept() {
     assert.equal(await items.count(), 42);
     await detail.getByLabel("评论正文", { exact: true }).fill("刚提交的历史验收评论");
     await detail.getByRole("button", { name: "发表评论" }).click();
-    await items.first().getByText("刚提交的历史验收评论").waitFor();
-    assert.ok(await items.first().getByText("待审核").isVisible());
+    await items.first().getByText("待审核", { exact: true }).waitFor();
+    assert.equal(await history.getByText("刚提交的历史验收评论").count(), 0);
     assert.equal(await items.count(), 43);
     assert.equal(reads.filter(url => url.includes("tab=ratings")).length, 2);
     console.log("PASS deleting and posting comments updates all expanded pages in the other tab, including moderation status");
@@ -121,7 +123,7 @@ async function accept() {
   } finally {
     await browser.close();
     await auth.deleteUser(viewer.user.id);
-    await closeDatabase();
+    await Promise.all([closeDatabase(), closeCatalogDatabase()]);
   }
 }
 

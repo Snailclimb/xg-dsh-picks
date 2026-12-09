@@ -237,12 +237,13 @@ test("legacy WeChat profiles have the same defaults in the account and existing 
   assert.deepEqual(original.replies[0].replyTo, { id: root.id, name: viewer.name });
 
   const edited = await patch({ name: "自选昵称", avatarPreset: "cactus" });
-  assert.deepEqual(edited, { name: "自选昵称", image: viewer.image, avatarPreset: "cactus" });
+  const nicknameReview = { status: "pending" };
+  assert.deepEqual(edited, { name: viewer.name, image: viewer.image, avatarPreset: "cactus", nicknameReview });
   const refreshed = await thread();
   assert.equal(refreshed.author.name, edited.name);
   assert.equal(refreshed.author.avatarPreset, "cactus");
   assert.deepEqual(refreshed.replies[0].replyTo, { id: root.id, name: edited.name });
-  assert.deepEqual(await patch({ avatarPreset: null }), { name: edited.name, image: viewer.image });
+  assert.deepEqual(await patch({ avatarPreset: null }), { name: edited.name, image: viewer.image, nicknameReview });
 });
 
 test("subscriber verification codes preserve welcome, deduplicate, rotate, expire and can create only one session", async () => {

@@ -40,7 +40,7 @@ const githubSql = sql<boolean>`exists (
 const wechatSql = sql<boolean>`exists (
   select 1 from ${wechatIdentity} where ${wechatIdentity.userId} = ${outerUserId}
 )`;
-const siteUserName = sql<string>`coalesce(${user.profileName}, ${user.name})`;
+const siteUserName = sql<string>`coalesce(${user.approvedNickname}, ${user.profileName}, ${user.name})`;
 const siteUserFields = {
   id: user.id,
   name: siteUserName,
@@ -98,6 +98,7 @@ export async function listSiteUsers(input: {
   const q = input.q?.trim().toLowerCase().slice(0, 80) ?? "";
   if (q) {
     conditions.push(or(
+      sql`position(${q} in lower(${user.approvedNickname})) > 0`,
       sql`position(${q} in lower(${user.profileName})) > 0`,
       sql`position(${q} in lower(${user.name})) > 0`,
       sql`${user.id}::text like ${q + "%"}`,

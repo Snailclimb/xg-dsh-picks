@@ -160,9 +160,11 @@ async function run() {
     await randomNickname.click();
     const savedNickname = await nickname.inputValue();
     await settings.getByRole("button", { name: "保存资料" }).click();
-    await settings.getByText("个人资料已保存。", { exact: true }).waitFor();
+    await settings.getByText("昵称已提交，审核通过后生效。", { exact: true }).waitFor();
     await anotherTab.reload();
-    await preview.getByText(savedNickname, { exact: true }).waitFor();
+    await settings.getByText("新昵称正在审核，审核通过后生效。", { exact: true }).waitFor();
+    assert.equal(await settings.getByText(savedNickname).count(), 0);
+    await preview.getByText(defaults.name, { exact: true }).waitFor();
     assert.equal(await preview.locator(".community-avatar").getAttribute("src"), defaults.image);
 
     const reviews = page.getByRole("region", { name: "社区评分" });

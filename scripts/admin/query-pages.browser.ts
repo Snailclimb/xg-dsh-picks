@@ -198,7 +198,7 @@ async function accept() {
     console.log("PASS approving a second-page comment keeps both batches expanded");
     const receipts = await Promise.all(Array.from({ length: 12 },(_,i) => makeTestUser(auth,"举报者"+i)));
     const [comment] = await database().insert(comments).values({ userId: actor.user.id, pluginId: changed,
-      body:"用于两个工作人员审核的公开评论", submissionKey:randomUUID(),submissionHash:"c".repeat(64) }).returning();
+      status: "visible", body:"用于两个工作人员审核的公开评论", submissionKey:randomUUID(),submissionHash:"c".repeat(64) }).returning();
     await database().insert(reports).values(receipts.map(r => ({ commentId:comment.id,userId:r.user.id,reason:"spam" as const })));
     const queue = await get("/admin/api/reports?mode=pending");
     assert.equal(queue.items.length,1);

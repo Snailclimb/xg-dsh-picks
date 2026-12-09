@@ -61,7 +61,7 @@ async function accept() {
     assert.equal(reads,3);
     console.log("PASS 23 contributions survive a detail round trip after retrying just the failed cursor");
     const seed = await database().insert(comments).values(Array.from({length:20},(_,i) => ({
-      userId:other.user.id,pluginId,body:"批量点赞验收 "+i,submissionKey:randomUUID(),submissionHash:"f".repeat(64),
+      userId:other.user.id,pluginId,status:"visible" as const,body:"批量点赞验收 "+i,submissionKey:randomUUID(),submissionHash:"f".repeat(64),
     }))).returning({id:comments.id});
     const id = seed[0].id;
     const counts: URL[] = [];

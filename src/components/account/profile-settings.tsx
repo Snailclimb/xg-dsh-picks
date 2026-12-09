@@ -74,7 +74,7 @@ export function ProfileSettings({ viewer }: { viewer: AccountViewer }) {
     try {
       if (Object.keys(changes).length) {
         await changeProfile(viewer.id, changes);
-        setMessage("个人资料已保存。");
+        setMessage(changes.name ? "昵称已提交，审核通过后生效。" : "个人资料已保存。");
       }
       setDraft(undefined);
     } catch (error) {
@@ -101,6 +101,8 @@ export function ProfileSettings({ viewer }: { viewer: AccountViewer }) {
         setDraft({ name: viewer.name, avatarPreset: viewer.avatarPreset });
       }}>编辑资料</Button>}
     </div>
+    {viewer.nicknameReview && <p role="status">{viewer.nicknameReview.status === "pending"
+      ? "新昵称正在审核，审核通过后生效。" : "上次昵称申请未通过审核，可编辑资料重新提交。"}</p>}
     {draft && <form className="account-profile-form" onSubmit={save}>
       <div className="account-profile-name">
         <label htmlFor="profile-name">昵称</label>

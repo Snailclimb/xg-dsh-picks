@@ -26,8 +26,13 @@ test("all nickname styles match the account's avatar and have stable output", ()
 test("legacy WeChat placeholders receive a nickname and saved names take priority", () => {
   const row = { id, email: "fixture@wechat.invalid", name: "公众号用户" };
   assert.deepEqual(publicProfile(row), { name: "MapleRadar", image });
-  assert.deepEqual(publicProfile({ ...row, name: "社区伙伴·1234ABCD" }), { name: "社区伙伴·1234ABCD", image });
-  assert.deepEqual(publicProfile({ ...row, profileName: "自选昵称" }), { name: "自选昵称", image });
+  assert.deepEqual(publicProfile({ ...row, approvedNickname: "自选昵称" }), { name: "自选昵称", image });
+});
+
+test("public profiles expose only a generated or approved name", () => {
+  const legacy = { id, email: "member@example.test", name: "第三方姓名", profileName: "历史姓名", requestedNickname: "申请中" };
+  assert.deepEqual(publicProfile(legacy), { name: "MapleRadar", image: null });
+  assert.deepEqual(publicProfile({ ...legacy, approvedNickname: "上次已通过" }), { name: "上次已通过", image: null });
 });
 
 test("another suggestion replaces an identical nickname while keeping the selected style", () => {

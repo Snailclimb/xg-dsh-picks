@@ -6,7 +6,7 @@ import { refreshEngagement } from "../community/engagement-queries";
 import { refreshActivity, type HistoryTab } from "./activity-queries";
 import { refreshNotifications } from "./notification-queries";
 import { usePathname } from "next/navigation";
-import { accountTabs, type AccountSession, type AccountTab, type LoginDestination, type PublicProfile } from "@/lib/community";
+import { accountTabs, type AccountSession, type AccountTab, type LoginDestination, type OwnProfile } from "@/lib/community";
 import type { ProfileUpdate } from "@/lib/profile";
 import { communityRequest, mutation, RequestError } from "../community/client";
 import { watchSessionActivity } from "../session-activity";
@@ -19,7 +19,7 @@ type SessionContext = {
   saving: boolean;
   changeFavorite: (id: string, saved: boolean) => Promise<boolean>;
   importLocal: (ids: string[]) => Promise<void>;
-  changeProfile: (id: string, changes: ProfileUpdate) => Promise<PublicProfile>;
+  changeProfile: (id: string, changes: ProfileUpdate) => Promise<OwnProfile>;
   signOut: () => Promise<void>;
   notifyDirectoryRating: () => void;
   notifyEngagement: (kind: "plugin" | "comment", id: string, userId: string) => void;
@@ -247,9 +247,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   async function changeProfile(id: string, changes: ProfileUpdate) {
     return run(async () => {
-      const profile = await communityRequest<PublicProfile>("/api/account/profile", accountMutation("PATCH", id, changes));
+      const profile = await communityRequest<OwnProfile>("/api/account/profile", accountMutation("PATCH", id, changes));
       setSession(current => current.status === "ready" && current.data.viewer?.id === id
-        ? { ...current, data: { ...current.data, viewer: { ...current.data.viewer, ...profile, avatarPreset: profile.avatarPreset } } }
+        ? { ...current, data: { ...current.data, viewer: { ...current.data.viewer, ...profile, nicknameReview: profile.nicknameReview, avatarPreset: profile.avatarPreset } } }
         : current);
       transport.current?.postMessage("profile");
       return profile;

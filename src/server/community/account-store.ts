@@ -5,7 +5,7 @@ import type { AccountTab, ActivityPage, ActivityRow } from "../../lib/community"
 import { database } from "./db";
 import { archivePublicVersions, deliverUpdates } from "./plugin-updates";
 import { comments, favorites, ratings, user } from "./schema";
-import { writeActivityCursor, type ActivityCursor } from "./validation";
+import { publicProfile, writeActivityCursor, type ActivityCursor } from "./validation";
 
 type Catalog = Awaited<ReturnType<typeof readPublicCatalog>>;
 const pageSize = 20;
@@ -61,14 +61,17 @@ export async function activity(userId: string, tab: Exclude<AccountTab, "profile
   } else {
     const result = await db.select({
       id: comments.id, pluginId: comments.pluginId, rootId: comments.rootId, status: comments.status,
-      at: comments.createdAt, replyTo: targetUser.name,
-      summary: sql<string | null>`case when ${comments.status} in ('visible', 'pending', 'rejected') then left(${comments.body}, 160) end`,
+      at: comments.createdAt,
+      targetAuthor: { id: targetUser.id, email: targetUser.email, approvedNickname: targetUser.approvedNickname },
+      summary: sql<string | null>`case when ${comments.status} = 'visible' then left(${comments.body}, 160) end`,
     }).from(comments).leftJoin(target, and(eq(target.id, comments.replyToId), eq(target.status, "visible")))
       .leftJoin(targetUser, eq(targetUser.id, target.userId))
       .where(and(eq(comments.userId, userId), inArray(comments.pluginId, pluginIds), cursor
         ? sql`(${comments.createdAt}, ${comments.id}) < (${cursor.at}::timestamptz, ${cursor.id}::uuid)` : undefined))
       .orderBy(desc(comments.createdAt), desc(comments.id)).limit(pageSize + 1);
-    rows = result.map(({ at, ...row }) => ({ ...row, createdAt: at.toISOString(), kind: "comment" }));
+    rows = result.map(({ at, targetAuthor, ...row }) => ({
+      ...row, createdAt: at.toISOString(), kind: "comment", replyTo: targetAuthor ? publicProfile(targetAuthor).name : null,
+    }));
   }
   const last = rows[pageSize - 1];
   return {

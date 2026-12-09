@@ -21,7 +21,7 @@ async function accept() {
     const pluginId = "featherhunter-dsh-prompt";
     const start = Date.now() - 60_000;
     function comment(n: number, userId: string) {
-      return { id: randomUUID(), pluginId, userId, body: "消息验收 " + n, createdAt: new Date(start + n * 1000),
+      return { id: randomUUID(), pluginId, userId, status: "visible" as const, body: "消息验收 " + n, createdAt: new Date(start + n * 1000),
         submissionKey: randomUUID(), submissionHash: "a".repeat(64) };
     }
     const root = comment(0, viewer.user.id);

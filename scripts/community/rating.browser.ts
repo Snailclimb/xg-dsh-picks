@@ -89,8 +89,10 @@ async function main() {
     assert.equal(await comments.getByText("用过", { exact: true }).count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.goto(origin + "/account?tab=comments");
-    const ownComment = page.getByRole("article").filter({ has: page.getByText(body, { exact: true }) });
-    await ownComment.getByText("待审核", { exact: true }).waitFor();
+    const history = page.getByRole("region", { name: "我的评论" });
+    await history.getByText("待审核", { exact: true }).waitFor();
+
+    assert.equal(await history.getByText(body, { exact: true }).count(), 0);
 
     const guestContext = await browser.newContext();
     const guest = await guestContext.newPage();
