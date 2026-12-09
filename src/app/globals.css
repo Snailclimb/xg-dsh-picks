@@ -1296,6 +1296,7 @@ details[open] > summary > .disclosure-chevron { transform: rotate(180deg); }
   overflow-wrap: anywhere;
   animation: toast-in 180ms var(--ease-out);
 }
+.feedback-toast[data-tone="error"] { border-color: var(--red-7); background: var(--red-2); color: var(--error); }
 .favorite-problem { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; color: var(--warning); font-size: var(--font-small-size); }
 .favorite-problem button { padding-inline: 0; }
 

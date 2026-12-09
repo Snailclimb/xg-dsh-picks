@@ -74,7 +74,7 @@ export function AccountControl({ location }: { location: Location }) {
           <Button variant="ghost" disabled={saving} onClick={async () => {
             setProblem("");
             try { await signOut(); toast("已退出登录"); }
-            catch (error) { setProblem(messageFor(error)); }
+            catch (error) { toast(messageFor(error), "error"); }
           }}><LogOut size={18} variant="color" color="var(--orange-11)" trigger="parent" aria-hidden="true" />退出登录</Button>
         </div>
       </details>
