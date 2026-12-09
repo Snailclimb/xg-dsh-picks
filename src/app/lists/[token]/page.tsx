@@ -4,6 +4,7 @@ import Link from "next/link";
 import ArrowRight from "kubai-icons-react/icons/arrow-right";
 import List from "kubai-icons-react/icons/list";
 import { CatalogPresentation } from "@/components/catalog-presentation";
+import { Avatar } from "@/components/community/avatar";
 import { PluginIcon } from "@/components/plugin-icon";
 import { PluginToolsShell } from "@/components/plugin-tools-shell";
 import { readPublicCatalog } from "@/server/catalog/public-runtime";
@@ -19,6 +20,15 @@ export default async function Page({ params }: { params: Promise<{ token: string
     <header className="collection-cover">
       <p className="tools-meta"><List size={18} variant="color" color="var(--violet-11)" trigger="none" aria-hidden="true" />插件清单<span>·</span>{list.entries.length} 款插件</p>
       <h1>{list.title}</h1>
+      {list.curator && (
+        <p className="collection-curator">
+          <span>整理者</span>
+          <Link href={list.curator.profileHref} prefetch={false} className="collection-curator-link">
+            <Avatar {...list.curator} />
+            <span>{list.curator.name}</span>
+          </Link>
+        </p>
+      )}
     </header>
     {list.entries.length === 0 && <p className="tool-empty">这份清单中的插件已下架。</p>}
     <ol className="shared-list">{list.entries.map(({ pluginId, note }) => {

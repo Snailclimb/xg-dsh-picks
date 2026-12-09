@@ -65,19 +65,19 @@ function Library({ userId }: { userId: string }) {
     } finally { setBusy(false); }
   }
 
-  async function persist(list: PluginList, shared?: boolean) {
+  async function persist(list: PluginList, visibility?: { shared?: boolean; listedOnProfile?: boolean }) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
       const url = listEndpoint + "/" + list.id;
       let updated: PluginList;
-      if (shared === undefined) {
+      if (!visibility) {
         const { title, entries, revision } = list;
         updated = await communityRequest<PluginList>(url, accountMutation("PUT", userId, { title, entries, revision }));
       } else {
-        const sharing = await communityRequest<Pick<PluginList, "revision" | "shareToken">>(url,
-          accountMutation("PATCH", userId, { revision: list.revision, shared }));
+        const sharing = await communityRequest<Pick<PluginList, "revision" | "shareToken" | "listedOnProfile">>(url,
+          accountMutation("PATCH", userId, { revision: list.revision, ...visibility }));
         updated = { ...list, ...sharing };
       }
       query.applyWrite(list.id, updated);
@@ -99,7 +99,7 @@ function Library({ userId }: { userId: string }) {
       : <div className="list-stack">
         <div className="tool-actions">
           <Button disabled={busy || !library.favorites.length} onClick={() => {
-            setError(""); setDraft({ id: crypto.randomUUID(), title: "", entries: [], shareToken: null, revision: 0 });
+            setError(""); setDraft({ id: crypto.randomUUID(), title: "", entries: [], shareToken: null, listedOnProfile: false, revision: 0 });
           }}>从收藏新建清单</Button>
           {!library.favorites.length && (
             <Button asChild variant="outline"><Link href="/#plugins">去收藏插件</Link></Button>
@@ -107,13 +107,13 @@ function Library({ userId }: { userId: string }) {
         </div>
         {!library.lists.length && <p>{library.favorites.length ? "还没有插件清单。" : "先收藏感兴趣的插件，再创建清单。"}</p>}
         {library.lists.map(list => <article key={list.id} className="list-entry">
-          <h3>{list.title}</h3><p className="tool-subtitle">{list.entries.length} 个插件 · {list.shareToken ? "持链接可查看" : "仅自己可见"}</p>
+          <h3>{list.title}</h3><p className="tool-subtitle">{list.entries.length} 个插件 · {list.listedOnProfile ? "已在公开主页展示" : list.shareToken ? "持链接可查看" : "仅自己可见"}</p>
           <div className="tool-actions">
             <Button variant="outline" disabled={busy} onClick={() => { setDraft(list); setError(""); }}>编辑</Button>
             {list.shareToken ? (
               <CopyPageLink path={"/lists/" + list.shareToken} label="复制分享链接" />
             ) : (
-              <Button variant="outline" disabled={busy} onClick={() => persist(list, true)}>开启链接分享</Button>
+              <Button variant="outline" disabled={busy} onClick={() => persist(list, { shared: true })}>开启链接分享</Button>
             )}
             <details className="list-more-menu" onKeyDown={event => {
               if (event.key === "Escape" && event.currentTarget.open) {
@@ -126,7 +126,11 @@ function Library({ userId }: { userId: string }) {
                 {list.shareToken && <Link href={"/lists/" + list.shareToken}>查看清单</Link>}
                 {list.shareToken && <Button variant="ghost" disabled={busy} onClick={(event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                  void persist(list, false);
+                  void persist(list, { listedOnProfile: !list.listedOnProfile });
+                }}>{list.listedOnProfile ? "取消主页展示" : "在公开主页展示"}</Button>}
+                {list.shareToken && <Button variant="ghost" disabled={busy} onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  void persist(list, { shared: false });
                 }}>撤销分享</Button>}
                 <Button variant="ghost" disabled={busy} onClick={(event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");

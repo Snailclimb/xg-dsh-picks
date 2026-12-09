@@ -169,6 +169,20 @@
       "when": 1796784941827,
       "tag": "0023_pending_comment_default",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796784941828,
+      "tag": "0024_public_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796784941829,
+      "tag": "0025_public_profile_stage2",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,9 @@ function createAuth() {
       additionalFields: {
         approvedNickname: { type: "string", required: false, input: false },
         profileAvatar: { type: "string", required: false, input: false },
+        publicId: { type: "string", required: false, input: false },
+        profilePublic: { type: "boolean", required: false, input: false },
+        profileShowFavorites: { type: "boolean", required: false, input: false },
         status: { type: "string", required: false, input: false },
         suspendedAt: { type: "date", required: false, input: false },
       },

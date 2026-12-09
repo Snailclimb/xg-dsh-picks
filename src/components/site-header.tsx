@@ -11,6 +11,7 @@ import { AccountControl } from "./account/control";
 import { FeedbackDialog } from "./submit-feedback";
 import { HeaderSearch } from "./header-search";
 import { ThemeControl } from "./theme/theme-control";
+import { GitHubMark } from "./ui/github-mark";
 
 export function BrandMark() {
   return (
@@ -59,6 +60,7 @@ export function SiteHeader({ query, onSearch }: {
             <summary aria-label="更多操作"><Menu size={18} variant="soft" trigger="parent" aria-hidden="true" /></summary>
             <div className="account-menu-panel">
               <Link href="/submit"><PuzzlePlus size={16} variant="color" color="var(--teal-11)" trigger="parent" aria-hidden="true" />提交插件</Link>
+              <a href={brand.repositoryUrl} target="_blank" rel="noopener noreferrer"><GitHubMark size={16} />GitHub 开源仓库</a>
               <Link href="/trending">本周上升榜</Link>
               <Link href="/guide">使用指南</Link>
               <Link href="/support">帮助与隐私</Link>

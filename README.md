@@ -1,4 +1,4 @@
-# DeepSeek Harness 插件推荐
+# <img src="./public/brand/logo.png" alt="" width="36" height="36" align="absmiddle"> DeepSeek Harness 插件推荐
 
 **[在线体验](https://dshnav.com/)**
 

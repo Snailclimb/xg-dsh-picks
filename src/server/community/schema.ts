@@ -208,8 +208,12 @@ export const pluginLists = pgTable("community_plugin_list", {
   ownerId: uuid("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   title: varchar({ length: 80 }).notNull(),
   shareToken: uuid("share_token").unique(),
+  listedOnProfile: boolean("listed_on_profile").default(false).notNull(),
   revision: integer().notNull().default(1),
-}, row => [index("plugin_list_owner").on(row.ownerId)]);
+}, row => [
+  index("plugin_list_owner").on(row.ownerId),
+  check("plugin_list_profile_requires_share", sql`not ${row.listedOnProfile} or ${row.shareToken} is not null`),
+]);
 
 export const pluginListItems = pgTable("community_plugin_list_item", {
   listId: uuid("list_id").notNull().references(() => pluginLists.id, { onDelete: "cascade" }),

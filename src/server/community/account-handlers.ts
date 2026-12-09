@@ -12,6 +12,7 @@ import { jsonBody, requirePublicPlugin, requireViewer, requireWriter, response, 
 import { CommunityError } from "./store";
 import { database } from "./db";
 import { user as siteUser } from "./auth-schema";
+import { setPublicProfileVisibility, toPublicProfileState } from "./public-profile";
 import { profileInput, publicProfile, readActivityCursor, readCursor } from "./validation";
 
 function ownProfile(user: Parameters<typeof publicProfile>[0], status: "pending" | "rejected" | null): OwnProfile {
@@ -32,6 +33,7 @@ export const getSession = route(async (request: Request) => {
     loginMethods: account?.[0],
     viewer: user && account ? {
       id: user.id, ...ownProfile(user, session.nicknameReviewStatus), contributionLevel: account[2].level, joinedAt: user.createdAt.toISOString(),
+      publicProfile: toPublicProfileState(user),
     } : null,
     favoriteIds: account?.[1] ?? [],
   } satisfies AccountSession, 200, headers);
@@ -57,6 +59,16 @@ export const patchProfile = route(async (request: Request) => {
     });
   if (!updated) throw new CommunityError(401, "SIGN_IN_REQUIRED");
   return response(ownProfile(updated, updated.nicknameReviewStatus));
+});
+
+export const patchPublicProfile = route(async (request: Request) => {
+  const id = await requireWriter(request);
+  await accountLimit(id, "profile");
+  const input = z.strictObject({
+    enabled: z.boolean().optional(),
+    showFavorites: z.boolean().optional(),
+  }).refine(value => value.enabled !== undefined || value.showFavorites !== undefined).parse(await jsonBody(request));
+  return response(await setPublicProfileVisibility(id, input));
 });
 
 export const getContributions = route(async (request: Request) => {

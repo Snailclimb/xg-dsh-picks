@@ -8,6 +8,7 @@ import { refreshNotifications } from "./notification-queries";
 import { usePathname } from "next/navigation";
 import { accountTabs, type AccountSession, type AccountTab, type LoginDestination, type OwnProfile } from "@/lib/community";
 import type { ProfileUpdate } from "@/lib/profile";
+import type { PublicProfileState } from "@/lib/public-profile";
 import { communityRequest, mutation, RequestError } from "../community/client";
 import { watchSessionActivity } from "../session-activity";
 
@@ -20,6 +21,7 @@ type SessionContext = {
   changeFavorite: (id: string, saved: boolean) => Promise<boolean>;
   importLocal: (ids: string[]) => Promise<void>;
   changeProfile: (id: string, changes: ProfileUpdate) => Promise<OwnProfile>;
+  changePublicProfile: (id: string, input: { enabled?: boolean; showFavorites?: boolean }) => Promise<PublicProfileState>;
   signOut: () => Promise<void>;
   notifyDirectoryRating: () => void;
   notifyEngagement: (kind: "plugin" | "comment", id: string, userId: string) => void;
@@ -256,6 +258,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  async function changePublicProfile(id: string, input: { enabled?: boolean; showFavorites?: boolean }) {
+    return run(async () => {
+      const publicProfile = await communityRequest<PublicProfileState>("/api/account/public-profile", accountMutation("PATCH", id, input));
+      setSession(current => current.status === "ready" && current.data.viewer?.id === id
+        ? { ...current, data: { ...current.data, viewer: { ...current.data.viewer, publicProfile } } }
+        : current);
+      transport.current?.postMessage("profile");
+      return publicProfile;
+    });
+  }
+
   function notifyEngagement(kind: "plugin" | "comment", id: string, userId: string) {
     // The write may finish after navigation has closed the public page's listener.
     const bus = transport.current ?? (typeof BroadcastChannel === "function" ? new BroadcastChannel(channel) : null);
@@ -284,7 +297,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }
 
   return <QueryClientProvider client={queryClient}>
-    <Context.Provider value={{ session: displayed, refresh, favoriteIds, saving, changeFavorite, importLocal, changeProfile,
+    <Context.Provider value={{ session: displayed, refresh, favoriteIds, saving, changeFavorite, importLocal, changeProfile, changePublicProfile,
       notifyEngagement,
       signOut, notifyDirectoryRating: () => transport.current?.postMessage("directory-ratings"), notifyFeedbackChange, notifyListChange, notifyActivityChange, notifyNotificationsRead }}>{children}</Context.Provider>
   </QueryClientProvider>;

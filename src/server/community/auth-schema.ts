@@ -30,6 +30,9 @@ export const user = pgTable("user", {
   requestedNickname: text("requested_nickname"),
   nicknameRequestId: uuid("nickname_request_id"),
   profileAvatar: text("profile_avatar"),
+  publicId: text("public_id"),
+  profilePublic: boolean("profile_public").default(false).notNull(),
+  profileShowFavorites: boolean("profile_show_favorites").default(false).notNull(),
   status: text("status").default("active").notNull(),
   suspendedAt: timestamp("suspended_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -39,7 +42,9 @@ export const user = pgTable("user", {
     .notNull(),
 }, (table) => [
   uniqueIndex("user_pending_nickname_idx").on(table.nicknameRequestId).where(sql`${table.nicknameRequestId} is not null`),
+  uniqueIndex("user_public_id_idx").on(table.publicId).where(sql`${table.publicId} is not null`),
   check("user_pending_nickname", sql`${table.nicknameRequestId} is null or ${table.requestedNickname} is not null`),
+  check("user_public_profile_id", sql`not ${table.profilePublic} or ${table.publicId} is not null`),
   check("user_status", sql`${table.status} in ('active', 'suspended')`),
   index("user_status_created_idx").on(table.status, table.createdAt.desc(), table.id.desc()),
 ]);

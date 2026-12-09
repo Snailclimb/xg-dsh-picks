@@ -6,6 +6,8 @@ import Moon from "kubai-icons-react/icons/moon";
 import Sun from "kubai-icons-react/icons/sun";
 import { THEME_ACCENTS, type ThemeMode } from "@/lib/theme";
 import { CommandMenuTrigger } from "@/components/command-palette";
+import { GitHubMark } from "@/components/ui/github-mark";
+import { brand } from "@/data/plugins";
 import { useTheme } from "./theme-provider";
 
 const MODE_OPTIONS: readonly { id: ThemeMode; label: string; Icon: typeof Sun }[] = [
@@ -48,6 +50,16 @@ export function ThemeControl() {
   return (
     <>
       <CommandMenuTrigger />
+      <a
+        className="header-github-link"
+        href={brand.repositoryUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="项目已开源，访问 GitHub 仓库"
+        title="项目已开源，访问 GitHub 仓库"
+      >
+        <GitHubMark size={19} />
+      </a>
       <div className="theme-control" ref={rootRef}>
       <button
         ref={triggerRef}

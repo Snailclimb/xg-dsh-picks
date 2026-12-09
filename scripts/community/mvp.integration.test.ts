@@ -71,6 +71,20 @@ test("support, moderation and verified deletion keep private data scoped and pre
     await db.delete(comments).where(eq(comments.id, oldInsert.rows[0].id));
 
     const profileHeaders = { Origin: origin, "Content-Type": "application/json", Cookie: a.login.headers.get("cookie")! };
+    const visibility = await fetch(origin + "/api/account/public-profile", {
+      method: "PATCH", headers: profileHeaders, body: JSON.stringify({ enabled: true }),
+    });
+    assert.equal(visibility.status, 200);
+    const { publicId } = await visibility.json();
+    async function checkPublicProfile(secret: string, visible?: string) {
+      for (const path of ["/u/" + publicId, "/api/public-profiles/" + publicId + "/activity"]) {
+        const response = await api(path);
+        assert.equal(response.status, 200, path);
+        const content = await response.text();
+        assert.ok(!content.includes(secret), path + " exposed unreviewed text");
+        if (visible) assert.ok(content.includes(visible), path + " omitted the approved text");
+      }
+    }
     const submitName = (name: string) => fetch(origin + "/api/account/profile", {
       method: "PATCH", headers: profileHeaders, body: JSON.stringify({ name }),
     });
@@ -102,6 +116,7 @@ test("support, moderation and verified deletion keep private data scoped and pre
     const nameQueue = await fetch(origin + "/admin/reports?tab=nicknames", { headers: { Cookie: cookie } });
     assert.equal(nameQueue.status, 200);
     assert.match(await nameQueue.text(), /候选乙/);
+    await checkPublicProfile("候选乙");
     const approved = await Promise.all([staffPost(latest, { action: "approve" }), staffPost(latest, { action: "approve" })]);
     assert.deepEqual(approved.map(r => r.status).sort(), [200, 409]);
     assert.equal((await ownViewer()).name, "候选乙");
@@ -119,6 +134,7 @@ test("support, moderation and verified deletion keep private data scoped and pre
       eq(adminAuditLog.targetId, a.user.id), eq(adminAuditLog.actorId, staff.id)));
     assert.ok(audit);
 
+    await checkPublicProfile("官方客服");
     const support = { kind: "support", topic: "help", issue: "合成求助内容" };
     assert.equal((await api(feedbackPath, undefined, support)).status, 401);
     const help = await api(feedbackPath, a, support);
@@ -161,6 +177,7 @@ test("support, moderation and verified deletion keep private data scoped and pre
     const publicFeed = await api("/api/plugins/" + slug + "/community");
     assert.equal(publicFeed.status, 200);
     assert.doesNotMatch(await publicFeed.text(), /合成原评论/);
+    await checkPublicProfile("合成原评论");
     const moderation = "/admin/api/reports/" + root;
     const review = { action: "approve", revision: 1 };
     const discussion = "/api/comments/" + root + "/discussion";
@@ -234,6 +251,7 @@ test("support, moderation and verified deletion keep private data scoped and pre
     const replyLocateText = await replyLocateDuringReReview.text();
     assert.doesNotMatch(replyLocateText, new RegExp(editedBody));
     assert.match(replyLocateText, /应保留的合成回复/);
+    await checkPublicProfile(editedBody);
     const reReviewQueue = await fetch(origin + "/admin/reports", { headers: { Cookie: cookie } });
     assert.equal(reReviewQueue.status, 200);
     assert.match(await reReviewQueue.text(), new RegExp(editedBody));
@@ -241,6 +259,7 @@ test("support, moderation and verified deletion keep private data scoped and pre
     assert.equal((await staffPost(moderation, { action: "approve", revision: pendingEdit.revision })).status, 200);
     const feedAfterReReview = await api("/api/plugins/" + slug + "/community");
     assert.match(await feedAfterReReview.text(), new RegExp(editedBody));
+    await checkPublicProfile("官方客服", editedBody);
 
     assert.equal((await api("/api/comments/" + root + "/reports", b, { reason: "spam" })).status, 201);
     const reportPage = await fetch(origin + "/admin/reports?tab=reports", { headers: { Cookie: cookie } });

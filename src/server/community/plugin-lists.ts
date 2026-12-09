@@ -1,12 +1,14 @@
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { maxListEntries, maxNoteLength, type ListLibrary, type PluginList } from "../../lib/plugin-lists";
+import { maxListEntries, maxNoteLength, type ListLibrary, type PluginList, type SharedPluginList } from "../../lib/plugin-lists";
+import { publicProfileHref } from "../../lib/public-profile";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { favoriteIds } from "./account-store";
 import { database } from "./db";
 import { jsonBody, requireViewer, requireWriter, response, route } from "./http";
 import { pluginListItems as items, pluginLists as lists, user } from "./schema";
 import { CommunityError } from "./store";
+import { publicProfile } from "./validation";
 
 type Catalog = Awaited<ReturnType<typeof readPublicCatalog>>;
 type Context = { params: Promise<{ id: string }> };
@@ -15,10 +17,15 @@ const content = z.strictObject({
   revision: version, title: z.string().trim().min(1).max(80),
   entries: z.array(z.strictObject({ pluginId: z.string().min(1).max(120), note: z.string().trim().max(maxNoteLength) })).min(1).max(maxListEntries),
 });
+const shareInput = z.strictObject({
+  shared: z.boolean().optional(),
+  listedOnProfile: z.boolean().optional(),
+  revision: version.positive(),
+}).refine(input => input.shared !== undefined || input.listedOnProfile !== undefined);
 
 async function readLists(where: SQL, catalog: Catalog) {
   const rows = await database().select({
-    id: lists.id, title: lists.title, shareToken: lists.shareToken, revision: lists.revision,
+    id: lists.id, title: lists.title, shareToken: lists.shareToken, listedOnProfile: lists.listedOnProfile, revision: lists.revision,
     pluginId: items.pluginId, note: items.note,
   }).from(lists).innerJoin(user, and(eq(user.id, lists.ownerId), eq(user.status, "active")))
     .leftJoin(items, eq(items.listId, lists.id)).where(where).orderBy(asc(lists.title), asc(lists.id), asc(items.position));
@@ -35,9 +42,50 @@ async function readLists(where: SQL, catalog: Catalog) {
   return [...result.values()];
 }
 
-export async function sharedList(token: string, catalog: Catalog) {
+export async function sharedList(token: string, catalog: Catalog): Promise<SharedPluginList | undefined> {
   if (!z.uuid().safeParse(token).success) return;
-  return (await readLists(eq(lists.shareToken, token), catalog))[0];
+  const rows = await database().select({
+    id: lists.id, title: lists.title, shareToken: lists.shareToken, listedOnProfile: lists.listedOnProfile, revision: lists.revision,
+    pluginId: items.pluginId, note: items.note,
+    ownerId: user.id, ownerEmail: user.email, ownerImage: user.image,
+    ownerApprovedNickname: user.approvedNickname, ownerProfileAvatar: user.profileAvatar,
+    ownerProfilePublic: user.profilePublic, ownerPublicId: user.publicId,
+  }).from(lists)
+    .innerJoin(user, and(eq(user.id, lists.ownerId), eq(user.status, "active")))
+    .leftJoin(items, eq(items.listId, lists.id))
+    .where(eq(lists.shareToken, token))
+    .orderBy(asc(items.position));
+  if (!rows.length) return;
+  const first = rows[0];
+  const entries: PluginList["entries"] = [];
+  for (const row of rows) {
+    if (!row.pluginId) continue;
+    const id = catalog.canonicalPluginId(row.pluginId);
+    if (catalog.publicPlugin(id) && !entries.some(entry => entry.pluginId === id)) {
+      entries.push({ pluginId: id, note: row.note ?? "" });
+    }
+  }
+  const curator = first.listedOnProfile && first.ownerProfilePublic && first.ownerPublicId
+    ? {
+      ...publicProfile({
+        id: first.ownerId,
+        email: first.ownerEmail,
+        image: first.ownerImage,
+        approvedNickname: first.ownerApprovedNickname,
+        profileAvatar: first.ownerProfileAvatar,
+      }),
+      profileHref: publicProfileHref(first.ownerPublicId),
+    }
+    : null;
+  return {
+    id: first.id,
+    title: first.title,
+    shareToken: first.shareToken,
+    listedOnProfile: first.listedOnProfile,
+    revision: first.revision,
+    entries,
+    curator,
+  };
 }
 
 export const getLibrary = route(async (request: Request) => {
@@ -60,7 +108,7 @@ export const saveList = route(async (request: Request, context: Context) => {
     throw new CommunityError(400, "INVALID_LIST_ITEMS");
   }
   const updated = await database().transaction(async tx => {
-    const columns = { revision: lists.revision, shareToken: lists.shareToken };
+    const columns = { revision: lists.revision, shareToken: lists.shareToken, listedOnProfile: lists.listedOnProfile };
     const [row] = input.revision === 0
       ? await tx.insert(lists).values({ id, ownerId, title: input.title }).onConflictDoNothing().returning(columns)
       : await tx.update(lists).set({ title: input.title, revision: sql`${lists.revision} + 1` })
@@ -76,12 +124,19 @@ export const saveList = route(async (request: Request, context: Context) => {
 export const shareList = route(async (request: Request, context: Context) => {
   const ownerId = await requireWriter(request);
   const id = z.uuid().parse((await context.params).id);
-  const input = z.strictObject({ shared: z.boolean(), revision: version.positive() }).parse(await jsonBody(request));
-  const [result] = await database().update(lists).set({
-    shareToken: input.shared ? sql`coalesce(${lists.shareToken}, gen_random_uuid())` : null,
-    revision: sql`${lists.revision} + 1`,
-  }).where(and(eq(lists.id, id), eq(lists.ownerId, ownerId), eq(lists.revision, input.revision)))
-    .returning({ revision: lists.revision, shareToken: lists.shareToken });
+  const input = shareInput.parse(await jsonBody(request));
+  const ensureShared = input.shared === true || input.listedOnProfile === true;
+  const patch: Record<string, unknown> = { revision: sql`${lists.revision} + 1` };
+  if (input.shared === false) {
+    patch.shareToken = null;
+    patch.listedOnProfile = false;
+  } else {
+    if (ensureShared) patch.shareToken = sql`coalesce(${lists.shareToken}, gen_random_uuid())`;
+    if (input.listedOnProfile !== undefined) patch.listedOnProfile = input.listedOnProfile;
+  }
+  const [result] = await database().update(lists).set(patch)
+    .where(and(eq(lists.id, id), eq(lists.ownerId, ownerId), eq(lists.revision, input.revision)))
+    .returning({ revision: lists.revision, shareToken: lists.shareToken, listedOnProfile: lists.listedOnProfile });
   if (!result) throw new CommunityError(409, "LIST_CHANGED");
   return response(result);
 });

@@ -66,6 +66,9 @@ export function AccountControl({ location }: { location: Location }) {
       }}>
         <summary aria-label="账户菜单"><Avatar {...data.viewer} /><span>{data.viewer.name}</span></summary>
         <div className="account-menu-panel">
+          {data.viewer.publicProfile?.href && (
+            <Link href={data.viewer.publicProfile.href} prefetch={false}><UserRound size={16} variant="color" color="var(--teal-11)" trigger="parent" aria-hidden="true" />我的公开主页</Link>
+          )}
           <Link href="/account?tab=profile"><UserRound size={16} variant="color" color="var(--violet-11)" trigger="parent" aria-hidden="true" />个人中心</Link>
           <Link href="/account?tab=favorites"><Bookmark size={16} variant="color" color="var(--indigo-11)" trigger="parent" aria-hidden="true" />我的收藏</Link>
           <Button variant="ghost" disabled={saving} onClick={async () => {

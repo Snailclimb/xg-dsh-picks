@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import Reply from "kubai-icons-react/icons/reply";
 import Pencil from "kubai-icons-react/icons/pencil";
 import Trash from "kubai-icons-react/icons/trash";
@@ -44,10 +45,22 @@ export function CommentItem({ comment, rechecking, own, signedIn, busy, waiting,
 
   return <article id={"comment-" + comment.id} tabIndex={-1} className="comment-item" style={rechecking ? { visibility: "hidden" } : undefined}>
     <header className="comment-header">
-      <Avatar {...comment.author} />
+      {comment.author.profileHref ? (
+        <Link href={comment.author.profileHref} prefetch={false} className="comment-author-avatar" aria-label={`查看 ${comment.author.name} 的公开主页`}>
+          <Avatar {...comment.author} />
+        </Link>
+      ) : (
+        <Avatar {...comment.author} />
+      )}
       <div>
         <p className="contribution-identity">
-          <strong>{comment.author.name}</strong>
+          {comment.author.profileHref ? (
+            <Link href={comment.author.profileHref} prefetch={false} className="comment-author-link">
+              <strong>{comment.author.name}</strong>
+            </Link>
+          ) : (
+            <strong>{comment.author.name}</strong>
+          )}
           <ContributionBadge level={comment.author.contributionLevel ?? 1} />
         </p>
         <p className="comment-date"><time dateTime={comment.createdAt}>{time.format(new Date(comment.createdAt))}</time>{comment.revision > 1 && comment.updatedAt !== comment.createdAt && "　已更新"}</p>

@@ -1,5 +1,6 @@
 import type { ContributionLevel } from "./contributions";
 import type { AvatarPreset } from "./profile";
+import type { PublicProfileState } from "./public-profile";
 
 export type PublicProfile = { name: string; image: string | null; avatarPreset?: AvatarPreset };
 
@@ -18,7 +19,7 @@ type VisibleComment = {
   revision: number;
   createdAt: string;
   updatedAt: string;
-  author: PublicProfile & { contributionLevel: ContributionLevel };
+  author: PublicProfile & { contributionLevel: ContributionLevel; profileHref?: string | null };
   rootId: string | null;
   replyTo: { id: string | null; name: string | null } | null;
   status: "visible";
@@ -56,7 +57,11 @@ export type CommunityMe = {
 
 export type LoginProviders = { github: boolean; wechat: { name: string; qr: string } | null };
 export type OwnProfile = PublicProfile & { nicknameReview?: { status: "pending" | "rejected" } };
-export type AccountViewer = Viewer & OwnProfile & { contributionLevel: ContributionLevel; joinedAt: string };
+export type AccountViewer = Viewer & OwnProfile & {
+  contributionLevel: ContributionLevel;
+  joinedAt: string;
+  publicProfile: PublicProfileState;
+};
 export type AccountSession = {
   loginAvailable: boolean;
   loginProviders?: LoginProviders;

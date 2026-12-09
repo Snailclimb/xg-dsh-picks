@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Comment, CommentThread, CommunityFeed, LocatedDiscussion, ReplyPage } from "../../lib/community";
+import { publicProfileHref } from "../../lib/public-profile";
 import { database } from "./db";
 import { contributionLevelFor } from "./contributions";
 import { ratingAggregates, ratingSummary } from "./rating-aggregate";
@@ -21,7 +22,10 @@ const fields = {
   body: sql<string | null>`case when ${comments.status} = 'visible' then ${comments.body} end`,
   experience: comments.experience, revision: comments.revision, createdAt: comments.createdAt,
   updatedAt: comments.updatedAt,
-  author: { id: user.id, email: user.email, image: user.image, approvedNickname: user.approvedNickname, profileAvatar: user.profileAvatar },
+  author: {
+    id: user.id, email: user.email, image: user.image, approvedNickname: user.approvedNickname, profileAvatar: user.profileAvatar,
+    status: user.status, profilePublic: user.profilePublic, publicId: user.publicId,
+  },
   contributionLevel: contributionLevelFor(sql`"user"."id"`),
   targetId: target.id,
   targetAuthor: { id: targetUser.id, email: targetUser.email, approvedNickname: targetUser.approvedNickname },
@@ -37,10 +41,13 @@ function selectDiscussion(db: Reader) {
 type Row = Awaited<ReturnType<typeof selectDiscussion>>[number];
 
 function publicComment(row: Row): Comment {
+  const profileHref = row.author.status === "active" && row.author.profilePublic && row.author.publicId
+    ? publicProfileHref(row.author.publicId)
+    : null;
   return {
     id: row.id, status: "visible", rootId: row.rootId, body: row.body!, experience: row.experience,
     revision: row.revision, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
-    author: { ...publicProfile(row.author), contributionLevel: row.contributionLevel },
+    author: { ...publicProfile(row.author), contributionLevel: row.contributionLevel, ...(profileHref ? { profileHref } : {}) },
     replyTo: row.rootId ? { id: row.targetId, name: row.targetAuthor ? publicProfile(row.targetAuthor).name : null } : null,
   };
 }

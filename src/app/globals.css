@@ -297,6 +297,18 @@ html.dark {
   white-space: nowrap;
 }
 .header-submit:hover { background: var(--slate-3); color: var(--foreground); }
+.header-github-link {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: var(--hairline) solid transparent;
+  border-radius: 9px;
+  color: var(--secondary);
+}
+.header-github-link:hover { background: var(--slate-3); color: var(--foreground); }
+.header-github-link .github-mark { margin-top: 0; }
 .header-divider { width: var(--hairline); height: 20px; flex: none; margin-inline: 5px; background: var(--border); }
 .account-login {
   min-height: 38px;
@@ -2197,10 +2209,152 @@ html.dark .metric-icon img { filter: brightness(1.55) saturate(1.15); }
 .author-attribution { margin-top: 10px; color: var(--secondary); font-size: var(--font-small-size); }
 .author-attribution summary { color: var(--accent); cursor: pointer; font-weight: 500; }
 
+.comment-author-avatar { display: inline-flex; flex: none; border-radius: var(--pill-radius); }
+.comment-author-link { color: inherit; }
+.comment-author-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.account-public-profile-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 18px 20px;
+  border: var(--hairline) solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.account-setting-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.account-setting-divider {
+  padding-top: 14px;
+  border-top: var(--hairline) solid var(--border);
+}
+.account-public-profile-copy { display: grid; gap: 4px; min-width: 0; }
+.account-public-profile-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-public-profile-copy h3 { font-size: 0.9375rem; font-weight: 600; color: var(--foreground); }
+.account-public-profile-copy strong { font-size: var(--font-small-size); font-weight: 600; color: var(--foreground); }
+.account-public-profile-copy p { color: var(--secondary); font-size: var(--font-small-size); line-height: 1.55; }
+.account-status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--pill-radius);
+  background: var(--canvas-soft);
+  border: var(--hairline) solid var(--border);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.account-status-pill.is-on {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+.account-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-top: 2px;
+  cursor: pointer;
+}
+.account-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.account-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  border-radius: var(--pill-radius);
+  background: var(--slate-5);
+  transition: background-color 140ms ease;
+}
+.account-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--pill-radius);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  transition: transform 140ms ease;
+}
+.account-switch input:checked + .account-switch-track { background: var(--accent); }
+.account-switch input:checked + .account-switch-track::after { transform: translateX(18px); }
+.account-switch input:focus-visible + .account-switch-track { outline: 2px solid var(--focus); outline-offset: 2px; }
+.account-switch input:disabled + .account-switch-track { opacity: 0.55; cursor: not-allowed; }
+.account-public-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 8px 10px 8px 12px;
+  border: var(--hairline) solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas-soft);
+}
+.account-public-link-path {
+  min-width: 0;
+  color: var(--secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-public-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+.account-compact-btn {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 10px;
+  border: var(--hairline) solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.account-compact-btn:hover { border-color: var(--slate-8); color: var(--accent); }
+.account-compact-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.collection-curator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--secondary);
+  font-size: var(--font-small-size);
+}
+.collection-curator-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.collection-curator-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.collection-curator-link .community-avatar { width: 22px; height: 22px; font-size: 11px; }
+
 @media (max-width: 767px) {
   .site-header .theme-control { position: static; }
   .site-header .theme-panel { inset-inline-end: 12px; }
   .header-submit { display: none; }
+  .header-inner .header-github-link { display: none; }
   .header-mobile-menu { display: block; }
   .header-inner { gap: 6px; padding-block: 6px; }
   .site-header .brand { gap: 6px; min-height: 36px; }

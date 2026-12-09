@@ -6,6 +6,7 @@ export type { Catalog, Category, Featured, Plugin } from "./catalog-types";
 export const brand = {
   name: "DeepSeek Harness 插件推荐",
   description: "发现实用插件，收藏更新与使用经验",
+  repositoryUrl: "https://github.com/Snailclimb/xg-dsh-picks",
 };
 
 export const categoryRegistry: readonly CategoryDefinition[] = releaseCategories ?? defaultCategories;
