@@ -248,7 +248,7 @@ function HomeContent({ plugins, groups, featured, renderedAt, search, summary, d
         <div className="container-width content-stack">
           <header className="home-intro">
             <h1><span>DeepSeek Harness</span> <span>插件推荐</span></h1>
-            <p className="home-catalog-count">已精选 {summary?.total ?? plugins.length} 个插件，感谢 Claude、DeepSeek、GLM、Gemini 等优秀大模型参与筛选</p>
+            <p className="home-catalog-count">按任务浏览 {summary?.total ?? plugins.length} 个社区插件，安装前先核对适用环境、依赖和已知限制。</p>
             <a
               className="home-guide-link"
               href={harnessGuide.url}
