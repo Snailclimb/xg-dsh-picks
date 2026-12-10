@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { AdminEmpty, AdminPageHead } from "@/components/admin/chrome";
+import { AdminBadge } from "@/components/admin/primitives";
+import { auditFieldLabels } from "@/server/admin/audit-display";
 import { auditActions, decodeAuditCursor, listAudit } from "@/server/admin/audit";
 import { adminPageIdentity } from "@/server/admin/page";
 
 export const dynamic = "force-dynamic";
 
 const actionLabels: Record<string, string> = {
+  "comment.approve": "通过评论", "comment.reject": "拒绝评论",
+  "report.hide": "隐藏评论", "report.restore": "恢复评论", "report.dismiss": "驳回举报",
+  "nickname.approve": "通过昵称", "nickname.reject": "拒绝昵称",
+  "feedback.accept": "采纳反馈", "feedback.resolve": "处理反馈", "feedback.reject": "拒绝反馈",
+  "contribution.senior.confirm": "确认资深贡献者", "contribution.senior.revoke": "撤销资深贡献者",
+  "plugin.announcement.publish": "发布更新公告", "repository_sync.enqueue": "提交采集任务",
   "admin.init": "初始化管理员",
   "staff.create": "创建后台账号",
   "staff.reset": "重置后台密码",
@@ -47,7 +55,7 @@ function href(action: string, result: string, cursor?: string | null) {
 }
 
 function time(value: Date) {
-  return value.toLocaleString("zh-CN", { hour12: false });
+  return value.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
 }
 
 export default async function AuditPage({ searchParams }: {
@@ -75,8 +83,7 @@ export default async function AuditPage({ searchParams }: {
 
   return (
     <>
-      <AdminPageHead title="审计" />
-      <p className="admin-meta admin-mb">只追加记录，不记录密码或令牌。</p>
+      <AdminPageHead title="审计日志" subtitle="按时间倒序展示，详情仅列出允许查看的字段。" />
       <form className="admin-filters" method="get" action="/admin/audit">
         <select name="action" defaultValue={action} aria-label="事件类型">
           <option value="">全部事件</option>
@@ -106,13 +113,21 @@ export default async function AuditPage({ searchParams }: {
                 {page.items.map(item => (
                   <tr key={item.id}>
                     <td>{time(item.occurredAt)}</td>
-                    <td>{actionLabels[item.action] ?? item.action}</td>
+                    <td>{Object.hasOwn(actionLabels, item.action) ? actionLabels[item.action] : item.action}</td>
                     <td>{item.actorName ?? "—"}<div className="admin-meta">{item.actorType}</div></td>
                     <td>{item.targetType ?? "—"}{item.targetId ? <div className="admin-meta"><code>{item.targetId}</code></div> : null}</td>
-                    <td className={item.result === "success" ? "admin-ok" : "admin-bad"}>{item.result === "success" ? "成功" : "失败"}</td>
-                    <td>
-                      {item.reason ? <div>{item.reason}</div> : null}
-                      {Object.keys(item.detail).length > 0 ? <code className="admin-meta">{JSON.stringify(item.detail).slice(0, 200)}</code> : null}
+                    <td><AdminBadge dot tone={item.result === "success" ? "success" : "danger"}>
+                      {item.result === "success" ? "成功" : "失败"}
+                    </AdminBadge></td>
+                    <td className="admin-audit-detail">
+                      {item.reason && <div>{item.reason}</div>}
+                      {Object.keys(item.detail).length ? <details className="admin-disclosure">
+                        <summary>查看详情</summary>
+                        <dl>{Object.entries(item.detail).map(([key, value]) => <div key={key}>
+                          <dt>{auditFieldLabels[key]}</dt>
+                          <dd>{typeof value === "boolean" ? value ? "是" : "否" : value}</dd>
+                        </div>)}</dl>
+                      </details> : !item.reason && <span className="admin-meta">无可展示详情</span>}
                     </td>
                   </tr>
                 ))}

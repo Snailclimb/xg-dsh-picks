@@ -13,14 +13,15 @@ const markers = {
   listed: { Icon: FileText, label: "已收录" },
 };
 
-export function PluginStatus({ kind }: { kind: keyof typeof markers }) {
+export function PluginStatus({ kind, plain }: { kind: keyof typeof markers; plain?: boolean }) {
   const { Icon, label } = markers[kind];
   return <span className="plugin-status" data-status={kind}>
-    <span aria-hidden="true"><Icon size={16} variant="color" trigger="none" /></span>{label}
+    {!plain && <span aria-hidden="true"><Icon size={16} variant="color" trigger="none" /></span>}{label}
   </span>;
 }
 
-export function RatingStatus({ rating, detailed = false }: {
+export function RatingStatus({ rating, detailed = false, plain }: {
+  plain?: boolean;
   rating: CommunityFeed["rating"] | "loading" | "unavailable";
   detailed?: boolean;
 }) {
@@ -33,7 +34,7 @@ export function RatingStatus({ rating, detailed = false }: {
 
   return <span className="plugin-status plugin-score" data-detailed={detailed || undefined}>
     <span className="plugin-score-value">
-      <span className="plugin-score-star" aria-hidden="true"><Star size={16} variant="color" trigger="none" /></span>
+      <span className="plugin-score-star" aria-hidden="true">{plain ? "★" : <Star size={16} variant="color" trigger="none" />}</span>
       <strong>{rating.average.toFixed(1)}</strong>
       <span>{detailed ? " / 5 分" : "分"}</span>
     </span>

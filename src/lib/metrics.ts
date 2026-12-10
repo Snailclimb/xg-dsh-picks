@@ -15,7 +15,7 @@ export function beijingDate(instant: string) {
   return date.format(new Date(instant));
 }
 
-export function beijingDateTime(instant: string) {
+export function beijingDateTime(instant: string | Date) {
   return dateTime.format(new Date(instant));
 }
 

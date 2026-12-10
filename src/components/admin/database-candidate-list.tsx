@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { candidatePageKey, type CandidateCardPage } from "@/lib/candidate-pages";
 import { directoryPageSize } from "@/lib/directory";
-import { listPath } from "@/server/admin/nav";
+import { listPath } from "@/lib/admin-list-path";
 import { Button } from "../ui/button";
 import { adminApi, errorText } from "./api";
 import { BulkCandidateActions } from "./bulk-candidate-actions";

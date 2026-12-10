@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin/primitives";
 import { notFound } from "next/navigation";
 import { AdminForbidden, AdminPageHead } from "@/components/admin/chrome";
 import { StaffActions } from "@/components/admin/users";
@@ -15,7 +16,7 @@ const statusLabels: Record<string, string> = {
 };
 
 function time(value: Date | null) {
-  return value ? value.toLocaleString("zh-CN", { hour12: false }) : "—";
+  return value ? value.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : "—";
 }
 
 export default async function StaffPage({ params, searchParams }: {
@@ -37,20 +38,20 @@ export default async function StaffPage({ params, searchParams }: {
 
   return (
     <>
-      <p className="admin-meta"><Link className="admin-link" href={returnPath}>返回用户列表</Link></p>
-      <AdminPageHead title={detail.username} subtitle={detail.name} />
+      <AdminPageHead breadcrumb={<Link className="admin-link" href={returnPath}>返回用户列表</Link>}
+        title={detail.username} subtitle={detail.name} />
       <div className="admin-card">
         <dl className="admin-detail">
           <dt>用户名</dt><dd>{detail.username}</dd>
           <dt>显示名</dt><dd>{detail.name}</dd>
           <dt>角色</dt><dd>{detail.role === "admin" ? "管理员" : "编辑"}</dd>
-          <dt>状态</dt><dd className={detail.status === "disabled" ? "admin-bad" : detail.status === "pending_setup" ? "admin-warn" : "admin-ok"}>{statusLabels[detail.status]}</dd>
+          <dt>状态</dt><dd><AdminBadge dot tone={detail.status === "active" ? "success" : detail.status === "pending_setup" ? "warning" : "danger"}>{statusLabels[detail.status]}</AdminBadge></dd>
           <dt>创建时间</dt><dd>{time(detail.createdAt)}</dd>
           <dt>最近登录</dt><dd>{time(detail.lastLoginAt)}</dd>
           <dt>密码凭据</dt><dd>{detail.hasPassword ? "已设置" : "未设置"}</dd>
           <dt>后台会话</dt><dd>{detail.sessionCount}</dd>
           <dt>未用设置凭证</dt><dd>{detail.openSetup
-            ? "有效期至 " + detail.openSetup.expiresAt.toLocaleString("zh-CN", { hour12: false }) + "（" + (detail.openSetup.purpose === "reset" ? "重置" : "初次设置") + "）"
+            ? "有效期至 " + detail.openSetup.expiresAt.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + "（" + (detail.openSetup.purpose === "reset" ? "重置" : "初次设置") + "）"
             : "无"}</dd>
         </dl>
       </div>

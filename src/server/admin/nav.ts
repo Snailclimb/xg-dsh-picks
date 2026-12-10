@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { readCursor } from "../community/validation";
+import { parseFeedbackFilters } from "./feedback-params";
+import { feedbackPath, type FeedbackFilters } from "../../lib/admin-feedback";
 const listPaths = ["/admin/candidates", "/admin/plugins", "/admin/groups", "/admin/users", "/admin/categories"] as const;
 const allowedParams = new Set(["q", "status", "cursor", "tab", "method", "category", "page", "sort"]);
 
@@ -28,34 +28,17 @@ export function safeAdminListPath(value: string | null | undefined, fallback: st
   }
 }
 
-export function listPath(base: string, values: {
-  q?: string; status?: string; cursor?: string | null; tab?: string; method?: string; category?: string; page?: number; sort?: string;
-}) {
-  const params = new URLSearchParams();
-  if (values.q) params.set("q", values.q);
-  if (values.status) params.set("status", values.status);
-  if (values.sort) params.set("sort", values.sort);
-  if (values.category) params.set("category", values.category);
-  if (values.page && values.page > 1) params.set("page", String(values.page));
-  if (values.method) params.set("method", values.method);
-  if (values.tab) params.set("tab", values.tab);
-  if (values.cursor) params.set("cursor", values.cursor);
-  const search = params.toString();
-  return base + (search ? "?" + search : "");
-}
+export { listPath, detailHref } from "../../lib/admin-list-path";
 
-export function detailHref(base: string, id: string, returnPath: string) {
-  return base + "/" + encodeURIComponent(id) + "?return=" + encodeURIComponent(returnPath);
-}
-
-export function safeFeedbackReturn(value: string | string[] | undefined, status: string) {
-  const fallback = "/admin/feedback?status=" + encodeURIComponent(status);
-  if (typeof value !== "string" || value.length > 500 || !/^\/admin\/feedback(?:\?|$)/.test(value)) return fallback;
-  const url = new URL(value, "http://admin.invalid");
-  const params = url.searchParams;
-  if (url.pathname !== "/admin/feedback" || url.hash || [...params.keys()].some(key => !["status", "contributor", "cursor"].includes(key))) return fallback;
-  if (params.has("contributor") && !z.uuid().safeParse(params.get("contributor")).success) return fallback;
-  if (params.has("status") && !["pending", "resolved", "rejected"].includes(params.get("status")!)) return fallback;
-  try { readCursor(params.get("cursor")); } catch { return fallback; }
-  return url.pathname + url.search;
+export function safeFeedbackReturn(value: string | string[] | undefined, status: FeedbackFilters["status"], allowContributor = false) {
+  const fallback = feedbackPath({ status });
+  if (typeof value !== "string" || value.length > 500 || !/^\/admin\/feedback(?:\?|$)/.test(value) ||
+      /[\u0000-\u001f\\#]/.test(value)) return fallback;
+  try {
+    const url = new URL(value, "http://admin.invalid");
+    if (url.pathname !== "/admin/feedback" || url.href.length - url.origin.length > 500) return fallback;
+    parseFeedbackFilters(url.searchParams, allowContributor);
+    // Preserve the exact query order of validated bookmarks and older links.
+    return url.pathname + url.search;
+  } catch { return fallback; }
 }

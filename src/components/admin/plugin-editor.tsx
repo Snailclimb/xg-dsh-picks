@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { PluginIcon } from "@/components/plugin-icon";
+import { AdminCatalogIcon } from "./catalog-icon";
 import type { Category } from "@/data/catalog-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -287,7 +287,7 @@ export function PluginEditor(input: {
       <aside className="admin-edit-preview" aria-label="目录卡片预览">
         <p className="admin-meta">卡片预览 · 未保存的修改也会显示</p>
         <article className="admin-catalog-card">
-          <div className="admin-catalog-card-head"><PluginIcon id={input.pluginId} category={(text("category") || "interface") as Category} repositoryUrl={mapText("repositoryUrl")} /><div><h2>{text("name") || input.pluginId}</h2><p className="admin-meta">{text("author")}</p></div></div>
+          <div className="admin-catalog-card-head"><AdminCatalogIcon id={input.pluginId} category={(text("category") || "interface") as Category} repositoryUrl={mapText("repositoryUrl")} /><div><h2>{text("name") || input.pluginId}</h2><p className="admin-meta">{text("author")}</p></div></div>
           <p className="admin-catalog-summary">{intro.shortDescription || text("summary") || "填写摘要后，这里会显示插件介绍。"}</p>
           <div className="admin-catalog-tags"><span>{input.categories.find(category => category.id === text("category"))?.label ?? "未分类"}</span>{[text("tag0"), text("tag1")].filter(Boolean).map((tag, i) => <span key={i}>{tag}</span>)}</div>
         </article>

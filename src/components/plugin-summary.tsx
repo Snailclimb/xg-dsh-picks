@@ -75,7 +75,7 @@ export function PluginDetailIntro({ plugin, icon, actions, highlights, metadata,
         <div className="detail-kicker" data-category={plugin.category}>
           <span>{showCategoryIcon ? <CategoryIcon size={16} variant="soft" trigger="none" /> : null}{categoryLabel ?? category?.label}</span>
           <span>{plugin.author}</span>
-          {listed && <PluginStatus kind="listed" />}
+          {listed && <PluginStatus kind="listed" plain={!showCategoryIcon} />}
           {metadata}
         </div>
         {!listed && !rating && <p className="detail-summary">{plugin.summary}</p>}

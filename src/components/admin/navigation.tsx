@@ -6,8 +6,9 @@ import PackageIcon from "kubai-icons/icons/package";
 import ShieldIcon from "kubai-icons/icons/shield";
 import ActivityIcon from "kubai-icons/icons/activity";
 import SettingsIcon from "kubai-icons/icons/settings";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { reportView, reportViews } from "@/lib/admin-reports";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createAdminIcon } from "./animated-icon";
 
@@ -39,14 +40,64 @@ const groups = [
   ] },
 ];
 
-export function AdminNavigation({ isAdmin }: { isAdmin: boolean }) {
+export function AdminBreadcrumbs() {
   const path = usePathname();
+  const query = useSearchParams();
+  const group = groups.find(group => group.links.some(link => path === link.href || path.startsWith(link.href + "/")));
+  const section = group?.links.find(link => path === link.href || path.startsWith(link.href + "/"));
+  const detail = section && path !== section.href;
+  const view = path === "/admin/reports" ? reportViews[reportView(query.get("tab"), query.get("recent"))].label
+    : path === "/admin/users" ? query.get("tab") === "staff" ? "后台账号" : "站点用户"
+    : detail ? "详情" : undefined;
+  return <nav aria-label="当前位置" className="admin-crumbs">
+    <span>{group?.label ?? "后台"}</span>
+    {section && view && <Link href={section.href}>{section.label}</Link>}
+    <strong aria-current="page">{view ?? section?.label ?? (path === "/admin/account" ? "修改密码" : "概览")}</strong>
+  </nav>;
+}
+
+export function AccountMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (menu.current?.open && event.target instanceof Node && !menu.current.contains(event.target)) {
+        menu.current.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  return <details ref={menu} className="admin-account-menu"
+    onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }}
+    onKeyDown={event => {
+      if (event.key === "Escape") {
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }
+    }}>
+    <summary className="admin-topbar-link">账号<span className="admin-menu-chevron" aria-hidden="true" /></summary>
+    <div className="admin-account-panel" onClick={event => {
+      if ((event.target as Element).closest("a") && menu.current) menu.current.open = false;
+    }}>{children}</div>
+  </details>;
+}
+
+export function AdminNavigation({ isAdmin, brand, badges }: {
+  isAdmin: boolean; brand: ReactNode; badges: Record<string, ReactNode>;
+}) {
+  const path = usePathname();
+  const toggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const matches = (href: string) => path === href || (href !== "/admin" && path.startsWith(href + "/"));
   const close = () => setExpanded(false);
   return (
-    <div className="admin-sidebar">
-      <button type="button" className="admin-menu-toggle" aria-expanded={expanded} aria-controls="admin-menu"
+    <div className="admin-sidebar" onKeyDown={event => {
+      if (expanded && event.key === "Escape") { close(); toggle.current?.focus(); }
+    }}>
+      <div className="admin-sidebar-brand">{brand}</div>
+      <button ref={toggle} type="button" className="admin-menu-toggle" aria-expanded={expanded} aria-controls="admin-menu"
         onClick={() => setExpanded(value => !value)}>
         后台菜单<span className="admin-menu-chevron" aria-hidden="true" />
       </button>
@@ -59,7 +110,7 @@ export function AdminNavigation({ isAdmin }: { isAdmin: boolean }) {
             <summary><span className="admin-nav-label"><Icon size={17} trigger="parent" aria-hidden="true" />{group.label}</span><span className="admin-menu-chevron" aria-hidden="true" /></summary>
             <ul>
               {group.links.map(link => <li key={link.href}>
-                <Link href={link.href} aria-current={matches(link.href) ? "page" : undefined} onNavigate={close}>{link.label}</Link>
+                <Link href={link.href} aria-current={matches(link.href) ? "page" : undefined} onNavigate={close}>{link.label}{badges[link.href]}</Link>
               </li>)}
             </ul>
           </details>;

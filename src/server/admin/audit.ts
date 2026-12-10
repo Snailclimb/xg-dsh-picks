@@ -1,4 +1,5 @@
 import { desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
+import { auditDisplayDetail } from "./audit-display";
 import { adminDatabase } from "./db";
 import { adminAuditLog } from "./schema";
 
@@ -110,7 +111,10 @@ export async function listAudit(input: {
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return {
-    items: page as AuditItem[],
+    items: page.map(item => ({
+      ...item, detail: auditDisplayDetail(item.action, item.detail),
+      reason: item.reason?.slice(0, 200) ?? null,
+    })),
     nextCursor: rows.length > limit && last ? encodeAuditCursor({ occurredAt: last.occurredAt, id: last.id }) : null,
   };
 }
@@ -133,6 +137,8 @@ export const auditActions = [
   "site_user.suspend",
   "site_user.resume",
   "site_user.sessions.revoke",
+  "comment.approve", "comment.reject", "report.hide", "report.dismiss", "report.restore",
+  "plugin.announcement.publish",
   "nickname.approve",
   "nickname.reject",
   "feedback.accept",

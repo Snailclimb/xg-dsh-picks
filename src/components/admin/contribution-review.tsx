@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { contributionKinds, contributionLabels, type ContributionKind } from "@/lib/contributions";
 import { AdminApiError, adminApi, errorText } from "./api";
 import { useFeedbackToast } from "../ui/feedback-toast";
+import { AdminQuickPhrases } from "./primitives";
 import { Button } from "../ui/button";
 
 const errors: Record<string, string> = {
@@ -20,6 +21,18 @@ const errors: Record<string, string> = {
   COMMENT_REVIEW_CONFLICT: "评论版本或审核状态已变化，请刷新后核对。",
 };
 
+function usePhraseInput() {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  function insert(phrase: string) {
+    const input = ref.current;
+    if (!input) return;
+    const space = input.maxLength - input.value.length + input.selectionEnd - input.selectionStart;
+    input.focus();
+    if (space >= phrase.length) input.setRangeText(phrase, input.selectionStart, input.selectionEnd, "end");
+  }
+  return { ref, insert };
+}
+
 function useReview(path: string) {
   const toast = useFeedbackToast();
   const client = useQueryClient();
@@ -31,24 +44,32 @@ function useReview(path: string) {
 
   async function save(input: Record<string, string | number>) {
     if (busy || saved) return;
+    const card = document.activeElement?.closest<HTMLElement>(".admin-review");
+    function focusAfterReview() {
+      if (!card || (document.activeElement !== document.body && !card.contains(document.activeElement))) return;
+      const target = card.nextElementSibling?.closest<HTMLElement>(".admin-review") ??
+        card.previousElementSibling?.closest<HTMLElement>(".admin-review") ?? document.getElementById("admin-main");
+      target?.focus();
+    }
     const body = JSON.stringify(input);
     if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
     setProblem("");
     setBusy(true);
     try {
       await adminApi("POST", path, input, attempt.current.key);
+      focusAfterReview();
       setSaved(true);
       if (path.startsWith("/admin/api/feedback/")) await client.invalidateQueries({ queryKey: ["feedback-queue"] });
       if (path.startsWith("/admin/api/reports/")) await client.invalidateQueries({ queryKey: ["moderation", "queue"] });
-      else router.refresh();
+      router.refresh();
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 409) {
-        if (error.code === "NICKNAME_REVIEW_CONFLICT") router.refresh();
+        focusAfterReview();
+        router.refresh();
         toast(errors[error.code] ?? "记录已在别处更新，请核对最新状态。");
         if (path.startsWith("/admin/api/reports/")) await client.invalidateQueries({ queryKey: ["moderation", "queue"] });
         if (path.startsWith("/admin/api/feedback/")) {
           await client.invalidateQueries({ queryKey: ["feedback-queue"] });
-          router.refresh();
         }
       }
       setProblem(error instanceof AdminApiError ? errors[error.code] ?? errorText(error) : errorText(error));
@@ -68,6 +89,7 @@ export function FeedbackReview({ id, source, pending, plugins }: {
   const { save, busy, saved, problem } = useReview("/admin/api/feedback/" + id);
   const [action, setAction] = useState(pending ? "" : "accept");
   const [kind, setKind] = useState<ContributionKind>(source === "submission" ? "submission" : "correction");
+  const { ref: reasonRef, insert } = usePhraseInput();
   const canAccept = source !== "support" && plugins.length > 0;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,8 +99,11 @@ export function FeedbackReview({ id, source, pending, plugins }: {
     void save(action === "accept" ? { action, reason, kind, pluginId: String(form.get("pluginId") ?? "") } : { action, reason });
   }
 
-  return <section className="admin-card admin-mt" aria-labelledby="feedback-review">
+  return <section className="admin-card admin-feedback-panel" aria-labelledby="feedback-review">
     <h2 className="admin-card-title" id="feedback-review">{pending ? "处理反馈" : "确认历史采纳"}</h2>
+    <p className="admin-note">{pending
+      ? "首次处理的说明或采纳依据会作为公开回复展示给提交人，请勿填写内部信息。"
+      : "本次只追加贡献记录，不会改写原公开回复、处理时间或处理人。"}</p>
     {!canAccept && source !== "support" && <p className="admin-meta">公开目录中暂无匹配的插件。插件上线后，可在这里确认采纳。</p>}
     {!pending && !canAccept ? null : <form className="admin-form admin-mt" onSubmit={submit}>
       <label className="admin-field">处理结果
@@ -102,11 +127,13 @@ export function FeedbackReview({ id, source, pending, plugins }: {
           </select>
         </label>
       </>}
+      {action && action !== "accept" && <AdminQuickPhrases disabled={busy || saved} onPick={insert}
+        phrases={action === "resolve" ? ["已核对并处理。", "已更新相关资料。"] : ["暂时无法复现。", "请补充核验资料。"]} />}
       <label className="admin-field">{action === "accept" ? "采纳依据" : "处理说明（提交人可见）"}
         {action === "accept" && <span className="admin-meta">{source === "submission"
           ? "填写可核验的记录，说明这条投稿如何促成该插件的首次收录。"
           : "填写可核验的编辑或问题复现记录。使用经验应包含版本、环境、步骤及编辑采纳记录。"}</span>}
-        <textarea name="reason" required maxLength={2000} rows={4} disabled={busy || saved} />
+        <textarea ref={reasonRef} name="reason" required maxLength={2000} rows={5} disabled={busy || saved} />
       </label>
       {problem && <p className="admin-form-error" role="alert">{problem}</p>}
       {saved && <p className="admin-form-ok" role="status">已保存处理结果。</p>}
@@ -150,24 +177,27 @@ export function PendingReviewActions({ id, revision }: { id: string; revision?: 
   </div>;
 }
 
-export function ReportReview({ id, hidden, pending, groupVersion, canHide = true }: {
-  id: string; hidden: boolean; pending: boolean; groupVersion?: string; canHide?: boolean;
+export function ReportReview({ id, hidden, pending, groupVersion, canHide }: {
+  id: string; hidden: boolean; pending: boolean; groupVersion: string; canHide: boolean;
 }) {
   const { save, busy, saved, problem } = useReview("/admin/api/reports/" + id);
+  const { ref: reasonRef, insert } = usePhraseInput();
   return <form className="admin-form admin-mt" onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    void save({ ...(groupVersion ? { groupVersion } : {}), action: String(fields.get("action") ?? ""), reason: String(fields.get("reason") ?? "") });
+    void save({ groupVersion, action: String(fields.get("action") ?? ""), reason: String(fields.get("reason") ?? "") });
   }}>
     <label className="admin-field">处理结果
       <select name="action" defaultValue="" required disabled={busy || saved}>
         <option value="" disabled>选择处理结果</option>
-        {pending && <>{canHide && <option value="hide">隐藏评论并处理举报</option>}<option value="dismiss">结束举报，保留评论现状</option></>}
+        {pending && <>{canHide && <option value="hide">隐藏评论并处理举报</option>}<option value="dismiss">驳回举报，保留现状</option></>}
         {hidden && <option value="restore">恢复评论</option>}
       </select>
     </label>
+    {hidden && pending && <p className="admin-meta">恢复只改变评论的可见性，待处理回执仍需单独处理。</p>}
+    <AdminQuickPhrases phrases={["广告引流", "人身攻击", "正常讨论", "证据不足"]} disabled={busy || saved} onPick={insert} />
     <label className="admin-field">审核依据（仅后台可见）
-      <textarea name="reason" rows={2} required maxLength={500} disabled={busy || saved} />
+      <textarea ref={reasonRef} name="reason" rows={3} required maxLength={500} disabled={busy || saved} />
     </label>
     {problem && <p className="admin-form-error" role="alert">{problem}</p>}
     {saved && <p className="admin-form-ok" role="status">已记录处理结果。</p>}

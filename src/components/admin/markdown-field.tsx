@@ -2,9 +2,13 @@
 
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
-import Eye from "kubai-icons-react/icons/eye";
-import Pencil from "kubai-icons-react/icons/pencil";
+import EyeIcon from "kubai-icons/icons/eye";
+import PencilIcon from "kubai-icons/icons/pencil";
+import { createAdminIcon } from "./animated-icon";
 import MarkdownBody from "../markdown-body";
+
+const Eye = createAdminIcon(EyeIcon);
+const Pencil = createAdminIcon(PencilIcon);
 
 export function AdminMarkdownField({
   label,
@@ -55,7 +59,7 @@ export function AdminMarkdownField({
               aria-pressed={!preview}
               onClick={() => setPreview(false)}
             >
-              <Pencil size={13} variant="soft" trigger="none" aria-hidden="true" />
+              <Pencil size={14} trigger="none" aria-hidden="true" />
               编辑
             </button>
             <button
@@ -64,7 +68,7 @@ export function AdminMarkdownField({
               aria-pressed={preview}
               onClick={() => setPreview(true)}
             >
-              <Eye size={13} variant="soft" trigger="none" aria-hidden="true" />
+              <Eye size={14} trigger="none" aria-hidden="true" />
               预览
             </button>
           </div>

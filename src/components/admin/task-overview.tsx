@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { listPath } from "@/server/admin/nav";
+import { listPath } from "@/lib/admin-list-path";
 import type { repositoryTaskOverview } from "@/server/repository-sync/runs";
 import type { RunStatus } from "@/server/repository-sync/schema";
 import { AdminApiError, adminApi } from "./api";

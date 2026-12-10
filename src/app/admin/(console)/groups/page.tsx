@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminEmpty, AdminPageHead } from "@/components/admin/chrome";
+import { AdminBadge } from "@/components/admin/primitives";
 import { GroupEditor } from "@/components/admin/group-editor";
 import { adminPageIdentity } from "@/server/admin/page";
 import { detailHref, listPath } from "@/server/admin/nav";
@@ -37,7 +38,7 @@ export default async function GroupsPage({ searchParams }: {
       </details>
       {data.items.length === 0 ? <AdminEmpty title="没有匹配的分组">调整搜索条件，或新建一个分组。</AdminEmpty> : <div className="admin-catalog-grid">
         {data.items.map(group => <article className="admin-catalog-card" key={group.id}>
-          <div className="admin-catalog-card-head"><div><h2><Link href={detailHref("/admin/groups", group.id, returnPath)}>{group.name}</Link></h2><p className="admin-meta">{group.publicationMode === "suite" ? "统一安装套件" : group.publicationMode === "independent" ? "分别独立安装" : "收录方式待确认"}</p></div><span className="admin-status">{group.draftState === "ready" ? "待发布" : group.draftState ? "有草稿" : "已发布"}</span></div>
+          <div className="admin-catalog-card-head"><div><h2><Link href={detailHref("/admin/groups", group.id, returnPath)}>{group.name}</Link></h2><p className="admin-meta">{group.publicationMode === "suite" ? "统一安装套件" : group.publicationMode === "independent" ? "分别独立安装" : "收录方式待确认"}</p></div><AdminBadge tone={group.draftState ? "warning" : "success"}>{group.draftState === "ready" ? "待发布" : group.draftState ? "有草稿" : "已发布"}</AdminBadge></div>
           <p className="admin-catalog-summary">{group.reason || "编辑分组，核对插件之间的安装与使用关系。"}</p>
           <div className="admin-catalog-tags">{group.memberIds.slice(0, 4).map(id => <span key={id}>{plugins.find(plugin => plugin.id === id)?.name ?? id}</span>)}{group.memberIds.length > 4 && <span>另 {group.memberIds.length - 4} 项</span>}</div>
           {group.baselineMatches === false && <p className="admin-warn">发布基线已变化，请重新核对。</p>}

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { PluginIcon } from "@/components/plugin-icon";
-import { detailHref } from "@/server/admin/nav";
+import { AdminCatalogIcon } from "./catalog-icon";
+import { detailHref } from "@/lib/admin-list-path";
+import { AdminBadge } from "./primitives";
 import { CandidateRejectButton, CandidateSelection } from "./bulk-candidate-actions";
 import type { CandidateCardRow } from "@/lib/candidate-pages";
 
@@ -19,9 +20,11 @@ export function CandidateCards({ rows, linkDetails = false, returnPath = "/admin
     const canReject = linkDetails && (row.reviewStatus === "pending" || row.reviewStatus === "needs-info") && typeof row.version === "number";
     return <article className="admin-catalog-card" id={linkDetails ? "candidate-" + row.candidateId : undefined} key={row.candidateId}>
       <div className="admin-catalog-card-head">
-        <PluginIcon id={row.pluginId || row.candidateId} category="interface" repositoryUrl={row.repository} avatarSrc={row.avatarSrc} />
+        <AdminCatalogIcon id={row.pluginId || row.candidateId} category="interface" repositoryUrl={row.repository} avatarSrc={row.avatarSrc} />
         <div><h2>{linkDetails ? <Link href={detailHref("/admin/candidates", row.candidateId, returnPath)}>{repository.split("/").at(-1) || "待确认仓库"}</Link> : repository}</h2><p className="admin-meta">{repository}</p></div>
-        <span className="admin-status">{statusLabels[row.reviewStatus] ?? row.reviewStatus}</span>
+        <AdminBadge tone={row.reviewStatus === "approved" ? "success" : row.reviewStatus === "rejected" ? "danger" : "warning"}>
+          {statusLabels[row.reviewStatus] ?? row.reviewStatus}
+        </AdminBadge>
       </div>
       {summary.length > 100 ? <details className="admin-candidate-summary">
         <summary><span className="admin-catalog-summary admin-candidate-summary-preview">{summary}</span><span className="admin-candidate-summary-toggle"><span>展开摘要</span><span>收起摘要</span></span></summary>

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import Package from "kubai-icons-react/icons/package";
-import Inbox from "kubai-icons-react/icons/inbox";
-import Database from "kubai-icons-react/icons/database";
-import Activity from "kubai-icons-react/icons/activity";
+import { Package, Inbox } from "@/components/admin/overview-icons";
+import { Suspense } from "react";
+import { GovernanceOverview } from "@/components/admin/governance-counts";
+import { AdminBadge } from "@/components/admin/primitives";
+
 import { AdminEmpty, AdminPageHead } from "@/components/admin/chrome";
 import { RunStatusText, TaskRunLink, TasksUnavailable, taskTime } from "@/components/admin/repository-task";
 import { listAudit } from "@/server/admin/audit";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 function time(value: string) {
   if (!value) return "未记录";
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("zh-CN", { hour12: false }) : value;
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : value;
 }
 
 function short(value: string | null) {
@@ -63,52 +64,43 @@ export default async function OverviewPage() {
 
   return (
     <>
-      <AdminPageHead title="概览" />
-      <p className="admin-meta">更新于 {time(data.generatedAt)}</p>
-
-      <section className="admin-grid" aria-label="关键状态">
-        <article className="admin-card">
-          <p className="admin-kpi-label"><Package size={16} trigger="none" aria-hidden="true" />插件</p>
-          <p className="admin-kpi">{plugin.total}</p>
-          <p className="admin-kpi-detail">
-            {plugin.state === "empty" ? "编辑资料缺失" : `已发布 ${plugin.published}，草稿 ${plugin.draft}，下架 ${plugin.unpublished}`}
-          </p>
-        </article>
-        <article className="admin-card">
-          <p className="admin-kpi-label"><Inbox size={16} trigger="none" aria-hidden="true" />待审候选</p>
-          <p className="admin-kpi">{candidate.pending}</p>
-          <p className="admin-kpi-detail">
-            队列 {candidate.total}，审核记录 {candidate.reviews}；批准 {candidate.decisions.approved}，拒绝 {candidate.decisions.rejected}
-          </p>
-        </article>
-        <article className="admin-card">
-          <p className="admin-kpi-label"><Database size={16} trigger="none" aria-hidden="true" />采集快照</p>
-          <p className="admin-kpi">{collection.snapshot ? collection.snapshot.repositories : "—"}</p>
-          <p className="admin-kpi-detail">
-            {collection.snapshot
-              ? `仓库源 ${collection.snapshot.repositoryErrors}/${collection.snapshot.repositorySources} 错误；文件 ${collection.snapshot.fileErrors}/${collection.snapshot.fileSources}，npm ${collection.snapshot.npmErrors}/${collection.snapshot.npmSources}`
-              : "尚未生成观测快照"}
-          </p>
-        </article>
-        <article className="admin-card">
-          <p className="admin-kpi-label"><Activity size={16} trigger="none" aria-hidden="true" />预览 {port}</p>
-          <p className={`admin-kpi ${preview.state === "reachable" ? "admin-ok" : preview.state === "unreachable" ? "admin-warn" : "admin-bad"}`}>
-            {preview.state === "reachable" ? "可读" : preview.state === "unreachable" ? "未响应" : "未配置"}
-          </p>
-          <p className="admin-kpi-detail">
-            {preview.state === "reachable" ? `数据指纹 ${short(preview.version)}` : preview.detail}
-          </p>
-        </article>
-      </section>
-
+      <AdminPageHead title="概览工作台" subtitle={"更新于 " + time(data.generatedAt)} />
+      <div className="admin-dashboard">
+        <Suspense fallback={<div className="admin-card" role="status">正在读取社区待办…</div>}>
+          <GovernanceOverview />
+        </Suspense>
+        <div className="admin-stack">
+          <Link href="/admin/plugins" className="admin-card admin-kpi-link">
+            <span className="admin-kpi-label"><Package size={16} trigger="none" aria-hidden="true" />已发布插件</span>
+            <strong className="admin-kpi">{plugin.published}</strong>
+            <span className="admin-kpi-detail">{plugin.state === "empty" ? "编辑资料缺失" :
+              `共 ${plugin.total} 个，草稿 ${plugin.draft}，下架 ${plugin.unpublished}`}</span>
+          </Link>
+          <Link href="/admin/candidates?status=pending" className="admin-card admin-kpi-link">
+            <span className="admin-kpi-label"><Inbox size={16} trigger="none" aria-hidden="true" />待审候选</span>
+            <strong className="admin-kpi">{candidate.pending}</strong>
+            <span className="admin-kpi-detail">队列共 {candidate.total} 个，审核记录 {candidate.reviews} 条</span>
+          </Link>
+        </div>
+      </div>
       <div className="admin-grid-2 admin-mt">
         <section className="admin-card">
           <div className="admin-card-head">
-            <h2 className="admin-card-title">最近采集</h2>
+            <h2 className="admin-card-title">系统运行健康度</h2>
             {repositoryTask
               ? <Link className="admin-link" href="/admin/tasks">查看任务</Link>
               : <span className="admin-meta">最近 10 次摘要</span>}
           </div>
+          <dl className="admin-detail admin-health">
+            <dt>预览端口 {port}</dt><dd><AdminBadge dot tone={preview.state === "reachable" ? "success" : "warning"}>
+              {preview.state === "reachable" ? "可读" : preview.state === "unreachable" ? "未响应" : "未配置"}
+            </AdminBadge> {preview.state !== "reachable" && preview.detail}</dd>
+            <dt>采集快照</dt><dd>{collection.snapshot ? `${collection.snapshot.repositories} 个仓库，${time(collection.snapshot.fetchedAt)}` : "尚未生成"}</dd>
+            {collection.snapshot && <><dt>异常来源</dt><dd>
+              仓库 {collection.snapshot.repositoryErrors}/{collection.snapshot.repositorySources}，文件 {collection.snapshot.fileErrors}/{collection.snapshot.fileSources}，npm {collection.snapshot.npmErrors}/{collection.snapshot.npmSources}
+            </dd></>}
+          </dl>
+          <h3 className="admin-mt">最近采集</h3>
           {repositoryTask ? (repositoryTask.availability !== "ready" ? (
             <TasksUnavailable availability={repositoryTask.availability} />
           ) : repositoryTask.latest ? (
@@ -142,37 +134,32 @@ export default async function OverviewPage() {
               ))}
             </ul>
           )}
+          <details className="admin-disclosure admin-mt">
+            <summary>预览与采集详情</summary>
+            <dl className="admin-detail">
+              <dt>探测地址</dt><dd>{preview.origin ?? "未配置"}</dd>
+              <dt>预览状态</dt><dd>{preview.state === "reachable" ? "可读" : preview.state === "unreachable" ? "未响应" : "未配置"}</dd>
+              <dt>数据指纹</dt><dd>{short(preview.version)}</dd>
+              <dt>受管进程</dt><dd>{preview.managed ? `PID ${preview.managed.pid || "未知"}，启动于 ${time(preview.managed.started)}` : "没有受管状态记录"}</dd>
+              <dt>受管版本</dt><dd>{short(preview.managed?.version ?? null)}{preview.managed?.previousVersion ? `，上一版 ${short(preview.managed.previousVersion)}` : ""}</dd>
+              <dt>观测时间</dt><dd>{collection.snapshot ? time(collection.snapshot.fetchedAt) : "尚未生成观测快照"}</dd>
+              <dt>候选队列</dt><dd>{candidate.note || "队列可读"}</dd>
+            </dl>
+          </details>
         </section>
-
         <section className="admin-card">
           <div className="admin-card-head">
-            <h2 className="admin-card-title">预览端口 {port}</h2>
-            <span className="admin-meta">只读探测</span>
+            <h2 className="admin-card-title">候选队列状态</h2>
+            <Link className="admin-link" href="/admin/candidates">查看候选</Link>
           </div>
-          <dl className="admin-detail">
-            <dt>探测地址</dt><dd>{preview.origin ?? "未配置"}</dd>
-            <dt>预览状态</dt><dd>{preview.state === "reachable" ? "可读" : preview.state === "unreachable" ? "未响应" : "未配置"}</dd>
-            <dt>数据指纹</dt><dd>{short(preview.version)}</dd>
-            <dt>受管进程</dt><dd>{preview.managed ? `PID ${preview.managed.pid || "未知"}，启动于 ${time(preview.managed.started)}` : "没有受管状态记录"}</dd>
-            <dt>受管版本</dt><dd>{short(preview.managed?.version ?? null)}{preview.managed?.previousVersion ? `，上一版 ${short(preview.managed.previousVersion)}` : ""}</dd>
-            <dt>观测时间</dt><dd>{collection.snapshot ? time(collection.snapshot.fetchedAt) : "尚未生成观测快照"}</dd>
-            <dt>候选队列</dt><dd>{candidate.note || "队列可读"}</dd>
-          </dl>
+          {candidate.total ? <dl className="admin-candidate-chart">
+            {candidateStatuses.map(({ id, label, count }) => <div key={id} data-status={id}>
+              <dt>{label}</dt>
+              <dd><meter aria-hidden="true" max={largestCount} value={count} /><span>{count}</span></dd>
+            </div>)}
+          </dl> : <p className="admin-meta">暂无候选队列数据。</p>}
         </section>
       </div>
-
-      <section className="admin-card admin-mt">
-        <div className="admin-card-head">
-          <h2 className="admin-card-title">候选队列状态</h2>
-          <Link className="admin-link" href="/admin/candidates">查看候选</Link>
-        </div>
-        {candidate.total ? <dl className="admin-candidate-chart">
-          {candidateStatuses.map(({ id, label, count }) => <div key={id} data-status={id}>
-            <dt>{label}</dt>
-            <dd><meter aria-hidden="true" max={largestCount} value={count} /><span>{count}</span></dd>
-          </div>)}
-        </dl> : <p className="admin-meta">暂无候选队列数据。</p>}
-      </section>
 
       {identity.role === "admin" ? (
         <section className="admin-card admin-mt">

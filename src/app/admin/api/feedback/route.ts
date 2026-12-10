@@ -2,6 +2,7 @@ import { adminResponse, adminRoute, checkAdminRequest, requireStaff } from "@/se
 import { feedbackPage } from "@/server/admin/feedback-queue";
 export const GET = adminRoute(async (request: Request) => {
   checkAdminRequest(request, false);
-  await requireStaff(request);
-  return adminResponse(await feedbackPage(Object.fromEntries(new URL(request.url).searchParams)));
+  const params = new URL(request.url).searchParams;
+  const identity = await requireStaff(request);
+  return adminResponse(await feedbackPage(params, identity.role));
 });

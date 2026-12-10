@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminBadge } from "@/components/admin/primitives";
 import { notFound } from "next/navigation";
 import { AdminForbidden, AdminPageHead } from "@/components/admin/chrome";
 import { SeniorContributionReview } from "@/components/admin/contribution-review";
@@ -39,14 +40,14 @@ export default async function SiteUserPage({ params, searchParams }: {
 
   return (
     <>
-      <p className="admin-meta"><Link className="admin-link" href={returnPath}>返回用户列表</Link></p>
-      <AdminPageHead title={detail.name} subtitle="站点用户" />
+      <AdminPageHead breadcrumb={<Link className="admin-link" href={returnPath}>返回用户列表</Link>}
+        title={detail.name} subtitle="站点用户" />
       <div className="admin-grid-2 admin-mt">
         <div className="admin-card">
           <h2 className="admin-card-title">账号信息</h2>
           <dl className="admin-detail admin-site-user-facts admin-mt">
             <dt>站内 ID</dt><dd><SiteUserId id={detail.id} /></dd>
-            <dt>状态</dt><dd className={detail.status === "active" ? "admin-ok" : "admin-bad"}>{detail.status === "active" ? "正常" : "已停用"}</dd>
+            <dt>状态</dt><dd><AdminBadge dot tone={detail.status === "active" ? "success" : "danger"}>{detail.status === "active" ? "正常" : "已停用"}</AdminBadge></dd>
             <dt>注册时间</dt><dd>{time(detail.createdAt)}</dd>
             <dt>停用时间</dt><dd>{time(detail.suspendedAt)}</dd>
             <dt>登录方式</dt><dd>{login}</dd>
@@ -54,11 +55,11 @@ export default async function SiteUserPage({ params, searchParams }: {
         </div>
         <div className="admin-card">
           <h2 className="admin-card-title">内容计数</h2>
-          <div className="admin-inline-stats admin-mt">
-            <span>收藏 <strong className="admin-kpi">{detail.counts.favorites}</strong></span>
-            <span>评分 <strong className="admin-kpi">{detail.counts.ratings}</strong></span>
-            <span>评论 <strong className="admin-kpi">{detail.counts.comments}</strong></span>
-          </div>
+          <dl className="admin-user-metrics">
+            <div><dt>收藏</dt><dd>{detail.counts.favorites}</dd></div>
+            <div><dt>评分</dt><dd>{detail.counts.ratings}</dd></div>
+            <div><dt>评论</dt><dd>{detail.counts.comments}</dd></div>
+          </dl>
         </div>
       </div>
       <section className="admin-card admin-mt" aria-labelledby="site-user-contribution">

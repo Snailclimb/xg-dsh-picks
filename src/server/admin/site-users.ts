@@ -1,4 +1,5 @@
 import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import { siteUserName } from "./display-name";
 import type { AdminIdentity } from "./auth";
 import { adminDatabase } from "./db";
 import { AdminError } from "./http";
@@ -40,7 +41,6 @@ const githubSql = sql<boolean>`exists (
 const wechatSql = sql<boolean>`exists (
   select 1 from ${wechatIdentity} where ${wechatIdentity.userId} = ${outerUserId}
 )`;
-const siteUserName = sql<string>`coalesce(${user.approvedNickname}, ${user.profileName}, ${user.name})`;
 const siteUserFields = {
   id: user.id,
   name: siteUserName,

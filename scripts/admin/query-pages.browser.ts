@@ -167,10 +167,29 @@ async function accept() {
       userId: actor.user.id, kind: "support" as const, input: {kind: "support" as const, topic: "help" as const, issue: "队列验收 "+i},
       submissionKey: randomUUID(), submissionHash:"b".repeat(64),
     })));
+    await database().insert(feedback).values(Array.from({ length: 26 }, () => ({
+      userId: actor.user.id, kind: "correction" as const, pluginId: changed,
+      input: { kind: "correction" as const, pluginId: changed, issue: "资料修正", evidence: "" },
+      submissionKey: randomUUID(), submissionHash: "e".repeat(64),
+    })));
+    const support = await get("/admin/api/feedback?kind=support");
+    assert.equal(support.items.length, 25);
+    assert.ok(!JSON.stringify(support).includes("队列验收"));
+    assert.equal((await a.request.get(origin + "/admin/api/feedback?kind=invalid")).status(), 422);
+    assert.equal((await b.request.get(origin + "/admin/api/feedback?contributor=" + actor.user.id)).status(), 403);
+    const editorList = await (await b.request.get(origin + "/admin/feedback?kind=support")).text();
+    assert.ok(!editorList.includes("队列验收") && !editorList.includes(actor.user.id) && !editorList.includes(actor.user.email));
     await page.goto(origin + "/admin/feedback?status=pending");
+    await page.getByRole("navigation", { name: "按反馈来源筛选" }).getByRole("link", { name: "站点求助" }).click();
+    await page.waitForURL((url: URL) => url.searchParams.get("kind") === "support");
     await page.getByRole("link",{name:"下一页"}).click();
     await page.waitForURL((url: URL) => url.searchParams.has("cursor"));
     const returnUrl = page.url();
+    assert.equal(new URL(returnUrl).searchParams.get("kind"), "support");
+    for (const label of ["资料反馈", "已处理"]) {
+      const href = await page.locator("main nav").getByRole("link", { name: label }).getAttribute("href");
+      assert.ok(!new URL(href, origin).searchParams.has("cursor"));
+    }
     const feedbackLink = page.getByRole("link",{name:"查看申请"}).first();
     await feedbackLink.click();
     await page.getByLabel("处理结果").selectOption("resolve");
@@ -191,7 +210,7 @@ async function accept() {
     await page.getByRole("button", { name: "加载更多" }).click();
     const pendingCards = page.locator("section.admin-card");
     await pendingCards.nth(26).waitFor();
-    const lastComment = await pendingCards.last().locator("p").first().innerText();
+    const lastComment = await pendingCards.last().locator("blockquote").innerText();
     await pendingCards.last().getByRole("button", { name: "通过并发布" }).click();
     await page.getByText(lastComment, { exact: true }).waitFor({ state: "detached" });
     assert.equal(await pendingCards.count(), 26);
@@ -202,10 +221,24 @@ async function accept() {
     await database().insert(reports).values(receipts.map(r => ({ commentId:comment.id,userId:r.user.id,reason:"spam" as const })));
     const queue = await get("/admin/api/reports?mode=pending");
     assert.equal(queue.items.length,1);
+    const editorQueue = await (await b.request.get(origin + "/admin/api/reports?mode=pending")).text();
+    assert.ok(!editorQueue.includes(actor.user.id) && !editorQueue.includes("authorHref"));
+    assert.equal(queue.items[0].authorHref, "/admin/users/site/" + actor.user.id);
     const reasons = "/admin/api/reports?mode=pending&comment=" + comment.id;
     const firstReasons = await get(reasons);
     assert.equal(firstReasons.items.length,10);
     assert.equal((await get(reasons + "&cursor=" + firstReasons.nextCursor)).items.length,2);
+    await page.goto(origin + "/admin/reports?tab=reports");
+    const triage = page.locator(".admin-triage");
+    await triage.waitFor();
+    assert.equal(await triage.getByLabel("处理结果").inputValue(), "");
+    assert.equal(await triage.locator("li").count(), 3);
+    await triage.getByRole("button", { name: "展开其余回执" }).click();
+    assert.equal(await triage.locator("li").count(), 10);
+    await triage.getByRole("button", { name: "更多举报原因" }).click();
+    await triage.locator("li").nth(11).waitFor();
+    assert.equal(await triage.locator("li").count(), 12);
+    assert.equal(await page.locator('.admin-subnav [aria-current="page"] .admin-count').innerText(), "1");
     const key = randomUUID();
     const review = async (context: typeof a, requestKey = randomUUID()) => context.request.post(origin + "/admin/api/reports/" + comment.id, {
       headers: { origin, "idempotency-key": requestKey }, data: { action: "dismiss", reason:"已核对举报",groupVersion:queue.items[0].groupVersion } });

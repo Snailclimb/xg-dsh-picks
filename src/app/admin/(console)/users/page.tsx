@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminEmpty, AdminForbidden, AdminPageHead } from "@/components/admin/chrome";
 import { CreateStaffForm } from "@/components/admin/users";
+import { AdminSubNav } from "@/components/admin/primitives";
 import { UserList } from "@/components/admin/user-list";
 import { listPath } from "@/server/admin/nav";
 import { adminPageIdentity } from "@/server/admin/page";
@@ -40,12 +41,10 @@ export default async function UsersPage({ searchParams }: {
   return (
     <>
       <AdminPageHead title="用户管理" />
-      <div className="admin-tabs" role="tablist" aria-label="用户类型">
-        <Link role="tab" aria-selected={tab === "site"} className={tab === "site" ? "is-current" : ""}
-          href="/admin/users?tab=site">站点用户</Link>
-        <Link role="tab" aria-selected={tab === "staff"} className={tab === "staff" ? "is-current" : ""}
-          href="/admin/users?tab=staff">后台账号</Link>
-      </div>
+      <AdminSubNav label="用户类型" items={[
+        { href: "/admin/users?tab=site", label: "站点用户", current: tab === "site" },
+        { href: "/admin/users?tab=staff", label: "后台账号", current: tab === "staff" },
+      ]} />
 
       <form className="admin-filters" method="get" action="/admin/users">
         <input type="hidden" name="tab" value={tab} />

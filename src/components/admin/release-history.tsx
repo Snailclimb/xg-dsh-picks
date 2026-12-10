@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminBadge } from "./primitives";
+import { beijingDateTime } from "@/lib/metrics";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { listReleaseHistory } from "@/server/catalog/store";
@@ -44,13 +46,15 @@ export function ReleaseHistory({ initial, children }: { initial: History; childr
               <tbody>
                 {releases.map((release) => (
                   <tr key={release.id}>
-                    <td><code>{release.id}</code>{release.active ? <div className="admin-meta admin-ok">活动</div> : release.previous ? <div className="admin-meta">上一版</div> : null}</td>
-                    <td>{release.status}</td>
+                    <td><code>{release.id}</code>{release.active ? <AdminBadge tone="success" dot>活动</AdminBadge> : release.previous ? <AdminBadge>上一版</AdminBadge> : null}</td>
+                    <td><AdminBadge tone={release.status === "failed" ? "danger" : release.status === "succeeded" ? "success" : "info"}>
+                      {release.status}
+                    </AdminBadge></td>
                     <td><code>{release.baselineReleaseId ?? "基线"}</code></td>
                     <td><code>{release.sourceCommit.slice(0, 12)}</code></td>
                     <td><code>{release.dataFingerprint.slice(0, 12)}</code></td>
                     <td>{release.affectedCount} 个插件</td>
-                    <td>{release.createdAt.slice(0, 19).replace("T", " ")}</td>
+                    <td>{beijingDateTime(release.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -4,17 +4,18 @@ import { repoSlug } from "../../../scripts/data/schema";
 import { publicPlugins } from "../../data/public-catalog";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { contributionKinds } from "../../lib/contributions";
+import type { FeedbackFilters } from "../../lib/admin-feedback";
 import type { FeedbackInput } from "../../lib/feedback";
 import { contributions, feedback, seniorContributors, user } from "../community/schema";
 import { writeCursor, type Cursor } from "../community/validation";
 import { recordAudit } from "./audit";
+import { siteUserName } from "./display-name";
 import type { AdminIdentity } from "./auth";
 import { adminDatabase } from "./db";
 import { assertActorLive, assertSelfLive, lockRoleGuard } from "./guard";
 import { AdminError } from "./http";
 import { idempotent, requireIdempotencyKey } from "./idempotency";
 
-export const feedbackQueueStatuses = ["pending", "resolved", "rejected"] as const;
 const reason = z.string().trim().min(1).max(2000);
 const reviewInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("accept"), kind: z.enum(contributionKinds), pluginId: z.string().min(1).max(120), reason }),
@@ -22,13 +23,17 @@ const reviewInput = z.discriminatedUnion("action", [
 ]);
 const seniorInput = z.strictObject({ action: z.enum(["confirm", "revoke"]), reason });
 
-export async function listFeedbackQueue(status: typeof feedbackQueueStatuses[number], cursor?: Cursor, contributor?: string) {
+export async function listFeedbackQueue(status: NonNullable<FeedbackFilters["status"]>, cursor?: Cursor, contributor?: string, kind?: FeedbackFilters["kind"]) {
   const limit = 25;
   const rows = await adminDatabase().select({
-    id: feedback.id, kind: feedback.kind, input: feedback.input,
+    id: feedback.id, kind: feedback.kind, name: siteUserName,
+    // Only select the subject fields. In particular, support bodies stay in the detail query.
+    topic: sql<"help" | "data" | "delete_account">`${feedback.input}->>'topic'`,
+    repositoryUrl: sql<string>`${feedback.input}->>'repositoryUrl'`, pluginId: feedback.pluginId,
     createdAt: feedback.createdAt, accepted: contributions.feedbackId,
-  }).from(feedback).leftJoin(contributions, eq(contributions.feedbackId, feedback.id))
+  }).from(feedback).innerJoin(user, eq(user.id, feedback.userId)).leftJoin(contributions, eq(contributions.feedbackId, feedback.id))
     .where(and(eq(feedback.status, status),
+      kind ? eq(feedback.kind, kind) : undefined,
       contributor ? and(eq(feedback.userId, contributor), isNotNull(contributions.feedbackId)) : undefined,
       cursor
       ? sql`(${feedback.createdAt}, ${feedback.id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`
@@ -45,7 +50,7 @@ export async function seniorConfirmation(userId: string) {
 
 export async function feedbackReviewDetail(id: string) {
   const [row] = await adminDatabase().select({
-    feedback, contributor: { id: user.id, name: user.name }, contribution: contributions,
+    feedback, contributor: { id: user.id, name: siteUserName }, contribution: contributions,
   }).from(feedback).innerJoin(user, eq(user.id, feedback.userId))
     .leftJoin(contributions, eq(contributions.feedbackId, feedback.id)).where(eq(feedback.id, id));
   return row ?? null;

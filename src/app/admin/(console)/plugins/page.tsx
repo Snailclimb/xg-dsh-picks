@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DatabasePluginCards } from "@/components/admin/database-plugin-cards";
 import { initialPluginCards, type CardFilter } from "@/server/catalog/plugin-card-page";
 import { PluginLoadMore } from "@/components/admin/plugin-load-more";
+import { AdminCatalogIcon } from "@/components/admin/catalog-icon";
 import { DirectoryPluginCard } from "@/components/directory-plugin-card";
 import { publicPlugin } from "@/data/public-catalog";
 import { resolveCategory } from "@/data/category-ids";
@@ -76,7 +77,7 @@ async function FilePluginCards({ filter: { q, status, sort }, requested }: { fil
   const batches = Math.min(Number.isSafeInteger(requested) ? requested : 1, Math.ceil(rows.length / directoryPageSize));
   const path = listPath("/admin/plugins", { q, status, sort, page: batches });
   return <PluginLoadMore key={path} initialBatches={batches}
-    cards={entries.map(({ row, plugin, published }) => <DirectoryPluginCard key={row.id} plugin={plugin} headingLevel="h2"
+    cards={entries.map(({ row, plugin, published }) => <DirectoryPluginCard plainStatus icon={<AdminCatalogIcon id={row.id} category={plugin.category} repositoryUrl={plugin.repositoryUrl} />} key={row.id} plugin={plugin} headingLevel="h2"
       categoryLabel={resolveCategory(categoryRegistry, plugin.category)?.label} freshnessAt={freshnessAt} href={published ? undefined : detailHref("/admin/plugins", row.id, path)}
       rating={ratings ? ratings[row.id] ?? { average: null, count: 0 } : "unavailable"} />)} />;
 }

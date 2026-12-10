@@ -2,11 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { detailHref, listPath } from "@/server/admin/nav";
+import { detailHref, listPath } from "@/lib/admin-list-path";
 import type { listSiteUsers } from "@/server/admin/site-users";
 import type { listStaff } from "@/server/admin/staff-admin";
 import { AdminApiError, adminApi } from "./api";
 import { AdminEmpty } from "./chrome";
+import { AdminBadge } from "./primitives";
 import { SiteUserId } from "./site-user-id";
 import { CreateStaffForm } from "./users";
 
@@ -29,7 +30,6 @@ function SiteUserTable({ items, returnPath }: {
         <tbody role="rowgroup">{items.map(item => {
           const href = detailHref("/admin/users/site", item.id, returnPath);
           const methods = [item.loginMethods.github && "GitHub", item.loginMethods.wechat && "公众号"].filter(method => method !== false);
-          const statusClass = item.status === "active" ? "admin-status-published" : "admin-user-suspended";
           const descriptionId = `site-user-id-${item.id}`;
           return (
             <tr key={item.id} role="row">
@@ -38,10 +38,10 @@ function SiteUserTable({ items, returnPath }: {
                 <SiteUserId id={item.id} short descriptionId={descriptionId} />
               </td>
               <td role="cell" className="admin-user-methods">
-                {methods.length ? methods.map(method => <span key={method} className="admin-status">{method}</span>)
+                {methods.length ? methods.map(method => <AdminBadge key={method}>{method}</AdminBadge>)
                   : <span className="admin-meta">无登录方式</span>}
               </td>
-              <td role="cell" className="admin-user-status"><span className={`admin-status ${statusClass}`}>{labels[item.status]}</span></td>
+              <td role="cell" className="admin-user-status"><AdminBadge dot tone={item.status === "active" ? "success" : "danger"}>{labels[item.status]}</AdminBadge></td>
               <td role="cell" className="admin-user-time">
                 <span className="admin-user-time-label admin-meta">注册于 </span>
                 <time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>
@@ -95,7 +95,7 @@ export function UserList({ initial, filters }: { initial?: Page; filters: Filter
                 <td><Link className="admin-link" href={href}>{item.username}</Link></td>
                 <td>{item.name}</td>
                 <td>{item.role === "admin" ? "管理员" : "编辑"}</td>
-                <td className={item.status === "active" ? "admin-ok" : item.status === "pending_setup" ? "admin-warn" : "admin-bad"}>{labels[item.status]}</td>
+                <td><AdminBadge dot tone={item.status === "active" ? "success" : item.status === "pending_setup" ? "warning" : "danger"}>{labels[item.status]}</AdminBadge></td>
                 <td>{item.lastLoginAt ? date.format(new Date(item.lastLoginAt)) : "—"}</td>
                 <td>{date.format(new Date(item.createdAt))}</td>
               </tr>;

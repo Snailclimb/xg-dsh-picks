@@ -13,7 +13,7 @@ export function DirectoryStar() {
 }
 
 /** One card layout for the public directory and catalog management. */
-export function DirectoryPluginCard({ plugin, relation, showAuthorCard, headingLevel: Heading = "h3", categoryLabel, sort = "recommended", rating, freshnessAt, search = "", icon, action, footerAction, onNavigate, href, suppressStaleBadge = false }: {
+export function DirectoryPluginCard({ plugin, relation, showAuthorCard, headingLevel: Heading = "h3", categoryLabel, sort = "recommended", rating, freshnessAt, search = "", icon, action, footerAction, onNavigate, href, plainStatus = false, suppressStaleBadge = false }: {
   plugin: DirectoryPlugin;
   relation?: string;
   showAuthorCard?: boolean;
@@ -28,6 +28,7 @@ export function DirectoryPluginCard({ plugin, relation, showAuthorCard, headingL
   footerAction?: ReactNode;
   onNavigate?: () => void;
   href?: string;
+  plainStatus?: boolean;
   suppressStaleBadge?: boolean;
 }) {
   const { github, npm: { downloads } } = plugin.metrics;
@@ -47,9 +48,9 @@ export function DirectoryPluginCard({ plugin, relation, showAuthorCard, headingL
         action={action}
       />
       <div className="directory-card-status">
-        {plugin.metrics.github?.archived === true && <PluginStatus kind="archive" />}
-        {plugin.featured && <PluginStatus kind="editorial" />}
-        <RatingStatus rating={rating} />
+        {plugin.metrics.github?.archived === true && <PluginStatus plain={plainStatus} kind="archive" />}
+        {plugin.featured && <PluginStatus plain={plainStatus} kind="editorial" />}
+        <RatingStatus plain={plainStatus} rating={rating} />
       </div>
       {(github || downloads || sort === "newest") && <div className="directory-card-footer">
         {(github || downloads) && <div className="directory-card-metrics">

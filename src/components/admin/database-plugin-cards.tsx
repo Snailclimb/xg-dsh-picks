@@ -6,7 +6,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type { CardFilter, pluginCardPage } from "@/server/catalog/plugin-card-page";
 import { writeDirectoryPage } from "@/lib/directory";
 import { DirectoryPluginCard } from "../directory-plugin-card";
-import { PluginIcon } from "../plugin-icon";
+import { AdminCatalogIcon } from "./catalog-icon";
 import { Button } from "../ui/button";
 import { AdminApiError, adminApi } from "./api";
 import { BulkPluginActions, PluginSelection } from "./bulk-plugin-actions";
@@ -79,8 +79,8 @@ export function DatabasePluginCards({ filter, initial, requested, canPublish }: 
   const content = <>
     <div className="directory-grid" id="admin-plugin-grid" ref={grid}>{items.map(row => {
       const href = "/admin/plugins/" + encodeURIComponent(row.id) + "?return=" + encodeURIComponent(returnPath);
-      return <DirectoryPluginCard key={row.id} plugin={row.plugin} headingLevel="h2" categoryLabel={row.categoryLabel} freshnessAt={pages[0].at}
-        icon={<PluginIcon id={row.id} category={row.plugin.category} repositoryUrl={row.plugin.repositoryUrl} override={row.icon} avatarSrc={row.avatar} />}
+      return <DirectoryPluginCard plainStatus key={row.id} plugin={row.plugin} headingLevel="h2" categoryLabel={row.categoryLabel} freshnessAt={pages[0].at}
+        icon={<AdminCatalogIcon id={row.id} category={row.plugin.category} repositoryUrl={row.plugin.repositoryUrl} override={row.icon} avatarSrc={row.avatar} />}
         rating={row.rating} href={row.published ? undefined : href} footerAction={<>
           {canPublish && <PluginSelection id={row.id} name={row.name} />}
           <Button asChild variant="outline"><Link href={href} data-edit-id={row.id} prefetch={false} onNavigate={() => client.setQueryData(["plugin-card-anchor", filter], row.id)} aria-label={"编辑 " + row.name}>编辑</Link></Button>

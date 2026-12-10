@@ -1,22 +1,24 @@
 import { requestTopics } from "../../lib/feedback";
-import { z } from "zod";
+import { feedbackPath, feedbackSearch, kindLabels } from "../../lib/admin-feedback";
 import { readOptionalPublicCatalog } from "../catalog/public-runtime";
-import { readCursor } from "../community/validation";
-import { listFeedbackQueue, feedbackQueueStatuses } from "./contributions";
-import { AdminError } from "./http";
+import { listFeedbackQueue } from "./contributions";
+import { parseFeedbackFilters } from "./feedback-params";
+import type { AdminIdentity } from "./auth";
 
-export async function feedbackPage(params: { status?: string; cursor?: string; contributor?: string }) {
-  const contributor = params.contributor && z.uuid().parse(params.contributor);
-  const status = contributor ? "resolved" : z.enum(feedbackQueueStatuses).parse(params.status ?? "pending");
-  let cursor;
-  try { cursor = readCursor(params.cursor ?? null); }
-  catch { throw new AdminError(422, "INVALID_CURSOR"); }
-  const { items, nextCursor } = await listFeedbackQueue(status, cursor, contributor);
-  const catalog = items.some(({ input }) => input.kind !== "support" && input.kind !== "submission")
+export async function feedbackPage(params: Parameters<typeof parseFeedbackFilters>[0], role: AdminIdentity["role"]) {
+  const { filters, cursor } = parseFeedbackFilters(params, role === "admin");
+  const { contributor, kind } = filters;
+  const status = contributor ? "resolved" : filters.status ?? "pending";
+  const { items, nextCursor } = await listFeedbackQueue(status, cursor, contributor, kind);
+  const catalog = items.some(({ kind }) => kind === "correction")
     ? await readOptionalPublicCatalog() : null;
-  return { status, contributor, nextCursor, items: items.map(({ id, input, createdAt, accepted }) => ({
-    id, kind: input.kind, accepted: Boolean(accepted), createdAt: createdAt.toISOString(),
-    sourceLabel: input.kind === "support" ? requestTopics[input.topic] : input.kind === "submission" ? "插件投稿" : "插件反馈",
-    subject: input.kind === "submission" ? input.repositoryUrl : input.kind === "support" ? "查看申请" : catalog?.publicPlugin(input.pluginId)?.name ?? input.pluginId,
-  })) };
+  return {
+    status, kind, nextCursor, search: feedbackSearch(filters), returnPath: feedbackPath(filters),
+    ...(contributor && role === "admin" && { contributor, contributorHref: "/admin/users/site/" + contributor }),
+    items: items.map(({ id, kind, name, topic, repositoryUrl, pluginId, createdAt, accepted }) => ({
+      id, kind, name, accepted: Boolean(accepted), createdAt: createdAt.toISOString(),
+      sourceLabel: kind === "support" ? requestTopics[topic] : kindLabels[kind],
+      subject: kind === "submission" ? repositoryUrl : kind === "support" ? "查看申请" : catalog?.publicPlugin(pluginId!)?.name ?? pluginId!,
+    })),
+  };
 }

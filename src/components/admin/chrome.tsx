@@ -1,7 +1,10 @@
-import { BrandLogo, BrandName } from "@/components/brand-logo";
+import logo from "../../../public/brand/logo.png";
+import { BrandName } from "@/components/brand-logo";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { AdminIdentity } from "@/server/admin/auth";
+import { AccountMenu, AdminBreadcrumbs } from "./navigation";
+import { AdminBadge } from "./primitives";
 import { LogoutButton } from "./logout-button";
 
 const roleLabel = { admin: "管理员", editor: "编辑" } as const;
@@ -9,7 +12,8 @@ const roleLabel = { admin: "管理员", editor: "编辑" } as const;
 export function AdminBrand() {
   return (
     <Link className="admin-brand" href="/admin">
-      <span className="admin-brand-mark" aria-hidden="true"><BrandLogo /></span>
+      <span className="admin-brand-mark" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element -- Keep the admin brand free of inline styles. */}
+        <img src={logo.src} width={30} height={30} alt="" /></span>
       <BrandName /><span className="admin-brand-label">后台</span>
     </Link>
   );
@@ -18,30 +22,28 @@ export function AdminBrand() {
 export function AdminTopbar({ identity }: { identity: AdminIdentity }) {
   return (
     <header className="admin-topbar">
-      <div className="admin-shell admin-topbar-inner">
-        <AdminBrand />
-        <div className="admin-account">
+      <AdminBreadcrumbs />
+      <div className="admin-account">
+        <Link className="admin-topbar-link" href="/">返回站点</Link>
+        <AccountMenu>
           <div className="admin-account-user">
-            <span className="admin-account-name">{identity.name}</span>
-            <span className="admin-account-handle">@{identity.username}</span>
-            <span className="admin-role">{roleLabel[identity.role]}</span>
+            <strong>{identity.name}</strong>
+            <AdminBadge tone="info">{roleLabel[identity.role]}</AdminBadge>
+            <span className="admin-meta">@{identity.username}</span>
           </div>
-          <span className="admin-topbar-divider" aria-hidden="true" />
-          <div className="admin-account-actions">
-            <Link className="admin-topbar-link" href="/admin/account">修改密码</Link>
-            <Link className="admin-topbar-link" href="/">返回站点</Link>
-            <LogoutButton />
-          </div>
-        </div>
+          <Link className="admin-topbar-link" href="/admin/account">修改密码</Link>
+          <LogoutButton />
+        </AccountMenu>
       </div>
     </header>
   );
 }
 
-export function AdminPageHead({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function AdminPageHead({ title, subtitle, actions, breadcrumb }: { title: string; subtitle?: ReactNode; actions?: ReactNode; breadcrumb?: ReactNode }) {
   return (
     <div className="admin-page-head">
       <div>
+        {breadcrumb && <div className="admin-meta">{breadcrumb}</div>}
         <h1 className="admin-title">{title}</h1>
         {subtitle ? <p className="admin-subtitle">{subtitle}</p> : null}
       </div>

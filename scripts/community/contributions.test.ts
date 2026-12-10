@@ -119,6 +119,22 @@ test("explicit acceptances drive private history, public badges and independentl
     assert.equal((await getFeedback(one)).note, "既有处理说明");
     await level(2);
 
+    const filter = "?contributor=" + a.user.id;
+    assert.equal((await request("/admin/api/feedback" + filter, { cookie: editor })).status, 403);
+    const denied = await request("/admin/feedback" + filter, { cookie: editor });
+    assert.match(denied.data, /没有访问权限/);
+    assert.doesNotMatch(denied.data, /返回用户详情|该用户已采纳的贡献/);
+    const accepted = await request("/admin/api/feedback" + filter, { cookie: admin });
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.data.status, "resolved");
+    assert.deepEqual(accepted.data.items.map((row: { id: string }) => row.id), [one]);
+    assert.match((await request("/admin/feedback" + filter, { cookie: admin })).data, /返回用户详情/);
+    const detail = await request("/admin/feedback/" + one, { cookie: editor });
+    assert.match(detail.data, /既有处理说明/);
+    assert.ok(!detail.data.includes(a.user.id) && !detail.data.includes(a.user.email));
+    assert.ok(!detail.data.includes("/admin/users/site/"));
+    assert.ok((await request("/admin/feedback/" + one, { cookie: admin })).data.includes("/admin/users/site/" + a.user.id));
+
     const repeated = await submit(correction);
     assert.equal((await accept(repeated, "correction", first.id)).status, 409);
     const two = await submit({ ...correction, pluginId: second.id, issue: "复现错误" });
