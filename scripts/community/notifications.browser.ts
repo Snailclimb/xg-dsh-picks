@@ -113,18 +113,29 @@ async function accept() {
     const announcement = "公告内容。".repeat(80) + "请重启插件以完成升级。";
     const updates = [
       { id: "announcement:" + randomUUID(), pluginId, kind: "announcement" as const, title: "站内更新公告", body: announcement },
-      { id: "github:" + randomUUID(), pluginId, kind: "github_release" as const, title: "上游发布说明", body: "本次发布说明正文。", sourceUrl },
+      {
+        id: "github:" + randomUUID(),
+        pluginId,
+        kind: "github_release" as const,
+        title: "GitHub Release · 上游发布说明 1.0",
+        body: "**zh-Hans** - 启动更快 - 修复闪退 **zh-Hant** - 啟動更快 **en** - Faster startup",
+        sourceUrl,
+      },
     ];
     await database().insert(pluginUpdates).values(updates);
     await database().insert(updateDeliveries).values(updates.map(update => ({ userId: viewer.user.id, updateId: update.id })));
     await inbox.getByRole("button", { name: "刷新" }).click();
     await inbox.getByRole("button", { name: "插件更新 2" }).click();
-    await inbox.getByText("站内更新公告\n" + announcement, { exact: true }).waitFor();
+    await inbox.getByRole("heading", { name: "站内更新公告", exact: true }).waitFor();
+    await inbox.getByText(announcement, { exact: true }).waitFor();
+    await inbox.getByRole("heading", { name: "上游发布说明 1.0", exact: true }).waitFor();
+    await inbox.getByText("启动更快", { exact: true }).waitFor();
+    assert.equal(await inbox.getByText(/zh-Hans|zh-Hant|Faster startup/).count(), 0);
     const source = inbox.getByRole("link", { name: "查看更新来源" });
     assert.equal(await source.getAttribute("href"), sourceUrl);
     assert.equal(await inbox.getByRole("link").count(), 1);
     assert.equal(await inbox.locator('a[href^="/updates/"]').count(), 0);
-    console.log("PASS updates keep full announcements and upstream links without public detail links");
+    console.log("PASS updates keep full announcements, format multilingual releases cleanly and keep upstream links without public detail links");
 
     await other.getByLabel("账户菜单").click();
     await other.getByRole("button", { name: "退出登录" }).click();

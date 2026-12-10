@@ -1,8 +1,13 @@
+import type { Category } from "../data/catalog-types";
+
 export type NotificationItem = {
   id: string;
   kind: "version" | "github_release" | "announcement" | "reply" | "comment" | "like";
   pluginId: string;
   pluginName: string;
+  pluginCategory?: Category;
+  pluginRepositoryUrl?: string;
+  title?: string | null;
   text: string;
   sourceUrl?: string | null;
   createdAt: string;
