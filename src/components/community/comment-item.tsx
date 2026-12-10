@@ -10,6 +10,7 @@ import { reportLabels, type Comment, type ReportReason } from "@/lib/community";
 import { Button } from "../ui/button";
 import { Avatar } from "./avatar";
 import { CommentForm } from "./comment-form";
+import { CommentMarkdown } from "./comment-markdown";
 import { EngagementControl } from "./engagement";
 import { ContributionBadge } from "./contribution-badge";
 
@@ -74,7 +75,7 @@ export function CommentItem({ comment, rechecking, own, signedIn, busy, waiting,
       {draft.revision !== comment.revision && <Button variant="link" onClick={() => {
         setDraft({ body: comment.body, experience: comment.experience, revision: comment.revision });
       }}>读取当前版本</Button>}
-    </> : <p className="comment-body">{comment.body}</p>}
+    </> : <CommentMarkdown text={comment.body} className="comment-body" />}
     {mode === undefined && <div className="comment-interactions">
       <EngagementControl id={comment.id} kind="comment" onLogin={onLogin} />
       {onReply && <Button variant="link" className="comment-reply-action" disabled={busy} onClick={onReply}><Reply size={16} variant="soft" trigger="none" aria-hidden="true" />回复</Button>}

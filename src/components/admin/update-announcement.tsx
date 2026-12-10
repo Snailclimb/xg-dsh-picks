@@ -3,6 +3,7 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { adminApi, errorText } from "./api";
+import { AdminMarkdownField } from "./markdown-field";
 import { Button } from "../ui/button";
 
 const MarkdownBody = lazy(() => import("../markdown-body"));
@@ -44,7 +45,17 @@ export function UpdateAnnouncement({ plugins }: { plugins: { id: string; name: s
       <label>插件<select required value={input.pluginId} onChange={event => setInput({ ...input, pluginId: event.target.value })}>
         {plugins.map(plugin => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}</select></label>
       <label>公告标题<input required minLength={2} maxLength={200} value={input.title} onChange={event => setInput({ ...input, title: event.target.value })} /></label>
-      <label>更新说明（支持 Markdown）<textarea required minLength={10} maxLength={8000} rows={7} value={input.body} onChange={event => setInput({ ...input, body: event.target.value })} /></label>
+      <AdminMarkdownField
+        label="更新说明（支持 Markdown）"
+        required
+        minLength={10}
+        maxLength={8000}
+        rows={7}
+        value={input.body}
+        onChange={body => setInput({ ...input, body })}
+        previewClassName="admin-markdown-preview-body"
+        headingLevel="h2"
+      />
       <label>来源链接（选填，HTTPS）<input type="url" pattern="https://.*" maxLength={2000} value={input.sourceUrl} onChange={event => setInput({ ...input, sourceUrl: event.target.value })} /></label>
       <Button type="submit" disabled={!plugins.length}>预览公告</Button>
     </form>}

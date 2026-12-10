@@ -9,6 +9,7 @@ import type { Category } from "@/data/catalog-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminApi, errorText } from "./api";
+import { AdminMarkdownField } from "./markdown-field";
 import { editorPayload, editorSnapshot, type EditorSnapshot } from "./plugin-editor-payload";
 
 type Fields = Record<string, unknown>;
@@ -230,7 +231,17 @@ export function PluginEditor(input: {
             <Input maxLength={120} disabled={busy || draftState === "frozen"} value={text("shortDescription")} onChange={(event) => set("shortDescription", event.currentTarget.value)} />
             <small>显示在列表卡片和详情页标题下方，留空时沿用中文介绍。</small>
           </label>
-          <label className="admin-field admin-field-wide">中文介绍<textarea rows={5} maxLength={3000} disabled={busy || draftState === "frozen"} value={text("summary")} onChange={(event) => set("summary", event.currentTarget.value)} /></label>
+          <AdminMarkdownField
+            className="admin-field admin-field-wide"
+            label="中文介绍"
+            rows={5}
+            maxLength={3000}
+            disabled={busy || draftState === "frozen"}
+            value={text("summary")}
+            onChange={(next) => set("summary", next)}
+            previewClassName="plugin-overview"
+            headingLevel="h3"
+          />
           <label className="admin-field admin-field-wide">介绍代表图地址<input type="url" disabled={busy || draftState === "frozen"} value={text("introImageUrl")} onChange={(event) => set("introImageUrl", event.currentTarget.value)} /></label>
         </div>
         {publicIntro && <div className="admin-row-actions">
