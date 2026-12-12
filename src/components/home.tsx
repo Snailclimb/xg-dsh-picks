@@ -12,11 +12,12 @@ import type { LoginDestination } from "@/lib/community";
 import { readDirectoryPage, writeDirectoryPage } from "@/lib/directory";
 import { directoryPositionSnapshot, prepareDirectoryReturn, rememberDirectoryPosition, restoreDirectoryPosition } from "@/lib/directory-position";
 import { freshnessSnapshot, subscribeToFreshness } from "@/lib/metrics";
-import { findPlugins, initialFilters, readFilters, shorterSearchQuery, writeFilters, type Filters } from "@/lib/filters";
-import { directoryQuery } from "@/lib/plugin-links";
+import { filterDirectory, initialFilters, readFilters, writeFilters, type Filters } from "@/lib/filters";
+import { directoryFilterQuery, directoryQuery } from "@/lib/plugin-links";
 import { harnessGuide } from "@/lib/public-site";
 import { countCategories, featuredCards, type FeaturedCard, type HomePreview } from "@/lib/home-directory";
 import { useHomeDirectory } from "./use-home-directory";
+import { useCommandDirectory } from "./command-palette";
 import { FeaturedPlugins } from "./featured-plugins";
 import { categoryIcon } from "./icons";
 import { PluginDirectory } from "./plugin-directory";
@@ -74,8 +75,10 @@ function browserSearch() {
 function normalizeLocation(registry: readonly CategoryDefinition[]) {
   const current = browserSearch();
   const canonical = writeDirectoryPage(writeFilters(current, readFilters(current, registry)), readDirectoryPage(current));
-  if (canonical !== current) {
-    window.history.replaceState(null, "", window.location.pathname + canonical + window.location.hash);
+  // A cached return route may already include the directory fragment.
+  const hash = window.location.hash.replace(/^(?:#plugins){2,}$/, "#plugins");
+  if (canonical !== current || hash !== window.location.hash) {
+    window.history.replaceState(null, "", window.location.pathname + canonical + hash);
     window.dispatchEvent(new Event(filterChange));
   }
 }
@@ -94,19 +97,10 @@ function DirectoryResults({ plugins, taskCounts, position, summary, ...props }: 
 }) {
   const registry = useCatalogPresentation()?.registry ?? categoryRegistry;
   const { filters, favorites, favoritesState, freshnessAt } = props;
-  const results = useMemo(() => summary ? plugins : findPlugins(plugins, filters, favorites, freshnessAt, registry), [summary, plugins, filters, favorites, freshnessAt, registry]);
-  const suggestedQuery = useMemo(() => {
-    if (summary) return summary.suggestedQuery;
-    if (results.length) return;
-    const query = shorterSearchQuery(filters.query);
-    if (query && findPlugins(plugins, { ...filters, query }, favorites, freshnessAt, registry).length) return query;
-  }, [summary, results.length, filters, favorites, freshnessAt, plugins, registry]);
-  const categoryCounts = useMemo(() => {
-    if (summary) return new Map(Object.entries(summary.categoryCounts));
-    if (!filters.query && !filters.saved && !filters.featured) return taskCounts;
-    const matches = filters.category ? findPlugins(plugins, { ...filters, category: "" }, favorites, props.freshnessAt, registry) : results;
-    return countCategories(matches);
-  }, [summary, plugins, filters, favorites, results, taskCounts, props.freshnessAt, registry]);
+  const { results, categoryCounts, suggestedQuery } = useMemo(() => summary
+    ? { results: plugins, categoryCounts: new Map(Object.entries(summary.categoryCounts)), suggestedQuery: summary.suggestedQuery }
+    : filterDirectory(plugins, filters, favorites, freshnessAt, registry, taskCounts),
+  [summary, plugins, filters, favorites, freshnessAt, registry, taskCounts]);
 
   useLayoutEffect(() => {
     if (!position || summary || props.directoryPending || (filters.saved && favoritesState !== "ready")) return;
@@ -119,22 +113,24 @@ function DirectoryResults({ plugins, taskCounts, position, summary, ...props }: 
 
 export function Home({ preview, renderedAt, initialSearch }: { preview: HomePreview; renderedAt: number; initialSearch: string }) {
   const search = useSyncExternalStore(subscribeToSearch, browserSearch, () => initialSearch);
-  const query = directoryQuery(search);
+  const query = directoryFilterQuery(search);
   const directory = useHomeDirectory(preview, query);
+  useCommandDirectory(directory.validated ? directory.data : directory.failed ? undefined : "pending");
   const snapshot = directory.data ?? preview;
   const featured = useMemo(() => directory.data ? featuredCards(directory.data.plugins) : preview.featured, [directory.data, preview]);
   return <CatalogPresentation value={snapshot.presentation}>
-    <HomeContent plugins={snapshot.plugins} groups={snapshot.groups} featured={featured} search={search} renderedAt={renderedAt}
-      summary={directory.data ? undefined : preview.summary} directoryPending={!directory.validated && (Boolean(directory.data) || query !== initialSearch || readFilters(query).saved)}
+    <HomeContent plugins={snapshot.plugins} groups={snapshot.groups} featured={featured} search={search} filterQuery={query} renderedAt={renderedAt}
+      summary={directory.data ? undefined : preview.summary} directoryPending={!directory.validated && (Boolean(directory.data) || query !== directoryFilterQuery(initialSearch) || readFilters(query).saved)}
       directoryFailed={directory.failed} retryDirectory={directory.retry} />
   </CatalogPresentation>;
 }
 
-function HomeContent({ plugins, groups, featured, renderedAt, search, summary, directoryPending, directoryFailed, retryDirectory }: {
+function HomeContent({ plugins, groups, featured, renderedAt, search, filterQuery, summary, directoryPending, directoryFailed, retryDirectory }: {
   plugins: readonly DirectoryPlugin[];
   groups: readonly DirectoryGroup[];
   renderedAt: number;
   search: string;
+  filterQuery: string;
   featured: readonly FeaturedCard[];
   summary?: HomePreview["summary"];
   directoryPending: boolean;
@@ -146,7 +142,7 @@ function HomeContent({ plugins, groups, featured, renderedAt, search, summary, d
   const knownIds = useMemo(() => new Set(plugins.map(({ id }) => id)), [plugins]);
   const savedPosition = useSyncExternalStore(subscribeToSearch, directoryPositionSnapshot, () => null);
   const position = savedPosition?.search === directoryQuery(search) ? savedPosition : null;
-  const filters = useMemo(() => readFilters(search, registry), [search, registry]);
+  const filters = useMemo(() => readFilters(filterQuery, registry), [filterQuery, registry]);
   const filterKey = writeFilters("", filters);
   const batches = readDirectoryPage(search);
   const { favoriteIds, session, refresh } = useAccount();

@@ -9,6 +9,7 @@ import { PluginToolsShell } from "@/components/plugin-tools-shell";
 import { Button } from "@/components/ui/button";
 import { compareHref, compareLimit, comparisonRows } from "@/lib/plugin-compare";
 import { readPublicCatalog } from "@/server/catalog/public-runtime";
+import { selectPresentation } from "@/server/catalog/presentation";
 
 export const metadata = { title: "插件对比 | DeepSeek Harness" };
 
@@ -45,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
       <CopyPageLink key={String(differences)} path={compareHref(ids, differences)} label="复制对比链接" />
     </div>}</header>
     {plugins.length < 2 ? <div className="tool-empty"><p>请选择至少两个仍在目录中的插件。</p>
-      <Button asChild><Link href={returnDirectoryHref(directorySearch ?? "")}>去选择插件</Link></Button></div> : <CatalogPresentation value={catalog.presentation}>
+      <Button asChild><Link href={returnDirectoryHref(directorySearch ?? "")}>去选择插件</Link></Button></div> : <CatalogPresentation value={selectPresentation(catalog.presentation, plugins)}>
       <div className="comparison-desktop"><table className="compare-table">
         <caption className="sr-only">插件运行、接入和安装条件</caption>
         <thead><tr><th scope="col">对比项</th>{plugins.map(plugin => <th scope="col" key={plugin.id}>

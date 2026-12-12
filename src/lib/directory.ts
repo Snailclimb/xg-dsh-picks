@@ -17,6 +17,7 @@ export function groupDirectory(filters: Filters) {
 }
 
 export function directoryUnits<T extends DirectoryPlugin>(results: readonly T[], groups: readonly DirectoryGroup[]): DirectoryUnit<T>[] {
+  if (!groups.length) return results.map(plugin => ({ type: "plugin", plugin }));
   const pluginsById = new Map(results.map((plugin) => [plugin.id, plugin]));
   const groupByPlugin = new Map<string, Extract<DirectoryUnit<T>, { type: "group" }>>();
   for (const group of groups) {

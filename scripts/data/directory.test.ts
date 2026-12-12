@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entries, groups as rawGroups, plugins } from "./fixtures/directory";
 import { findPlugins, initialFilters, readFilters, writeFilters } from "../../src/lib/filters";
-import { pluginHref, returnDirectoryHref } from "../../src/lib/plugin-links";
+import { directoryFilterQuery, directoryQuery, pluginHref, returnDirectoryHref } from "../../src/lib/plugin-links";
 import {
   directoryUnits, groupDirectory, groupPluginIds, loadedDirectory, readDirectoryPage, writeDirectoryPage,
 } from "../../src/lib/directory";
@@ -15,6 +15,20 @@ test("directory links retain a category added to the live catalog", () => {
   const search = "?category=live-catalog-category&page=2";
   assert.equal(pluginHref("example-plugin", search), "/plugins/example-plugin" + search);
   assert.equal(returnDirectoryHref(search), "/" + search + "#plugins");
+});
+
+test("loading more preserves the directory validation key while links retain the page", () => {
+  assert.equal(directoryFilterQuery("?page=2"), "");
+  const search = "?q=PDF&category=live-catalog-category&saved=1&featured=1&sort=stars";
+  const second = writeDirectoryPage(search, 2);
+  assert.equal(directoryFilterQuery(second), search);
+  assert.equal(directoryQuery(second), second);
+  assert.equal(directoryFilterQuery("?page=3&ref=guide&" + search.slice(1)), search);
+  for (const key of ["q", "category", "saved", "featured", "sort"]) {
+    const params = new URLSearchParams(second);
+    params.delete(key);
+    assert.notEqual(directoryFilterQuery(params.toString()), search, key);
+  }
 });
 
 test("directory groups cover shared repositories and preserve every plugin ID once", () => {

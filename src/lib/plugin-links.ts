@@ -2,12 +2,16 @@ import { readDirectoryPage, writeDirectoryPage } from "./directory";
 import { readFilters, writeFilters } from "./filters";
 import { isCategoryId } from "@/data/category-ids";
 
-export function directoryQuery(search: string) {
+export function directoryFilterQuery(search: string) {
   const filters = readFilters(search);
   const category = new URLSearchParams(search).get("category");
   // The live registry resolves category IDs when it renders the directory.
   if (isCategoryId(category)) filters.category = category;
-  return writeDirectoryPage(writeFilters("", filters), readDirectoryPage(search));
+  return writeFilters("", filters);
+}
+
+export function directoryQuery(search: string) {
+  return writeDirectoryPage(directoryFilterQuery(search), readDirectoryPage(search));
 }
 
 export function directoryQueryFromParams(params: Record<string, string | string[] | undefined>) {

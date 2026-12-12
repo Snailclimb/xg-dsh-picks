@@ -22,6 +22,7 @@ import { QuickSearchTrigger } from "@/components/quick-search-link";
 import { SiteFooter } from "@/components/site-footer";
 import { brand } from "@/data/plugins";
 import { pluginMedia } from "@/data/plugin-media";
+import { categoryRecommendations } from "@/lib/category-recommendations";
 import { editorialPickReason } from "@/lib/editorial-picks";
 import { PluginIntroduction } from "@/components/plugin-introduction";
 import { groupPluginIds } from "@/lib/directory";
@@ -31,6 +32,7 @@ import { freshnessSnapshot } from "@/lib/metrics";
 import { pluginHref } from "@/lib/plugin-links";
 import type { Plugin } from "@/data/catalog-types";
 import { readPublicCatalog } from "./public-runtime";
+import { selectPresentation } from "./presentation";
 import { runtimeCatalogEnabled } from "./config";
 import { DetailMetricBoundary, readPluginMetrics } from "./detail-metric-boundary";
 import { RecentPluginRecorder } from "@/components/command-palette";
@@ -88,9 +90,7 @@ export async function PublicPluginPage({ id, directorySearch, live }: {
   }
   const plugin = catalog.publicPlugin(id);
   if (!plugin) notFound();
-  return <CatalogPresentation value={catalog.presentation}>
-    <PluginDetail plugin={plugin} catalog={catalog} directorySearch={directorySearch} live={live} />
-  </CatalogPresentation>;
+  return <PluginDetail plugin={plugin} catalog={catalog} directorySearch={directorySearch} live={live} />;
 }
 
 function PluginDetail({ plugin, catalog, directorySearch = "", live = false }: {
@@ -113,10 +113,9 @@ function PluginDetail({ plugin, catalog, directorySearch = "", live = false }: {
     const related = publicPlugin(item);
     return related ? [related] : [];
   }) : [];
-  const recommendationCandidates = others.length ? [] : publicPlugins
-    .filter((entry) => entry.category === plugin.category && entry.id !== id)
-    .sort((a, b) => a.id.localeCompare(b.id, "en"))
-    .map(({ id, name, author, repositoryUrl, summary, featured }) => ({ id, name, author, repositoryUrl, summary, featured }));
+  const recommendations = categoryRecommendations(others.length ? [] : publicPlugins, plugin);
+  const recommendationCandidates = [...recommendations.pinned, ...recommendations.pool];
+  const presentation = selectPresentation(catalog.presentation, [plugin, ...recommendationCandidates]);
 
   const details = <>
     <PluginIntroduction plugin={plugin}>
@@ -165,7 +164,7 @@ function PluginDetail({ plugin, catalog, directorySearch = "", live = false }: {
   };
 
   return (
-    <>
+    <CatalogPresentation value={presentation}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <RecentPluginRecorder pluginId={id} />
       <a href="#main-content" className="skip-link">跳到主要内容</a>
@@ -234,12 +233,12 @@ function PluginDetail({ plugin, catalog, directorySearch = "", live = false }: {
             </section>
             <RepositoryOwner author={plugin.author} repositoryUrl={plugin.repositoryUrl} pluginCount={catalog.authors.get(githubRepositoryOwner(plugin.repositoryUrl)?.toLowerCase() ?? "")?.plugins.length ?? 0} />
             {recommendationCandidates.length > 0 && <CategoryRecommendations key={id} category={plugin.category}
-              pluginId={id} candidates={recommendationCandidates} directorySearch={directorySearch} />}
+              pluginId={id} recommendations={recommendations} directorySearch={directorySearch} />}
           </aside>
         </div>
       </main>
       <SiteFooter />
-    </>
+    </CatalogPresentation>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+  createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -29,6 +29,19 @@ import "./command-palette.css";
 
 export const recentPluginsChangeEvent = "dsh-picks:recent-plugins-change";
 const quickSearchKeywords = ["MCP", "记忆", "浏览器", "Git", "代码审查", "PDF"] as const;
+
+type DirectorySource = CommandPaletteData | "pending" | undefined;
+const CommandDirectory = createContext<((source: DirectorySource) => void) | null>(null);
+
+/** Wait for the homepage's validation. A missing source enables the standalone request. */
+export function useCommandDirectory(directory: DirectorySource) {
+  const register = useContext(CommandDirectory);
+  useEffect(() => {
+    if (!register) return;
+    register(directory);
+    return () => register(undefined);
+  }, [directory, register]);
+}
 
 function browserStorage() {
   try {
@@ -104,9 +117,10 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>([]);
-  const [data, setData] = useState<CommandPaletteData>();
-  const [loadState, setLoadState] = useState<"idle" | "loading" | "error">("idle");
-  const [reloadKey, setReloadKey] = useState(0);
+  // Keep a single snapshot so an older standalone response cannot resurface
+  // when a newer homepage directory is invalidated or unmounted.
+  const [source, setSource] = useState<DirectorySource | "error">();
+  const data = typeof source === "object" ? source : undefined;
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -118,10 +132,10 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
       restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
       setActiveIndex(0);
-      if (!data) setLoadState("loading");
+      setSource(current => current === "error" ? undefined : current);
     }
     setOpenState({ pathname, open: next });
-  }, [data, pathname]);
+  }, [pathname]);
 
   useEffect(() => {
     if (isAdmin) return;
@@ -155,7 +169,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!open || isAdmin || data) return;
+    if (!open || isAdmin || source !== undefined) return;
     const controller = new AbortController();
     fetch("/api/command-palette", { cache: "no-store", signal: controller.signal })
       .then(async response => {
@@ -167,22 +181,20 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
         return payload;
       })
       .then(payload => {
-        setData(payload);
-        setLoadState("idle");
+        if (!controller.signal.aborted) setSource(current => current ?? payload);
       })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        setLoadState("error");
+      .catch(() => {
+        if (!controller.signal.aborted) setSource(current => current ?? "error");
       });
     return () => controller.abort();
-  }, [data, isAdmin, open, reloadKey]);
+  }, [source, isAdmin, open]);
 
-  const groups = useMemo(() => data ? buildCommandGroups({
+  const groups = useMemo(() => open && data ? buildCommandGroups({
     plugins: data.plugins,
     recentIds,
     query,
     registry: data.presentation.registry,
-  }) : [], [data, query, recentIds]);
+  }) : [], [open, data, query, recentIds]);
   const items = useMemo(() => flattenCommandGroups(groups), [groups]);
   const selectedIndex = items.length ? Math.min(activeIndex, items.length - 1) : 0;
   const itemIndexes = useMemo(() => new Map(items.map((item, index) => [item.id, index])), [items]);
@@ -204,9 +216,8 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!items.length) return;
-      setActiveIndex(index => event.key === "ArrowDown"
-        ? (index + 1) % items.length
-        : (index - 1 + items.length) % items.length);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex((selectedIndex + step + items.length) % items.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
       const item = items[selectedIndex];
@@ -226,7 +237,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
 
   return (
     <Dialog open={open && !isAdmin} onOpenChange={changeOpen}>
-      {children}
+      <CommandDirectory.Provider value={setSource}>{children}</CommandDirectory.Provider>
       <CatalogPresentation value={data?.presentation}>
           <DialogContent
             className="command-palette"
@@ -296,13 +307,10 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
             )}
 
             <div className="command-results" ref={resultsRef}>
-              {loadState === "loading" && !data && <p className="command-status" role="status">正在读取插件目录…</p>}
-              {loadState === "error" && !data && <div className="command-status command-error" role="alert">
+              {!data && source !== "error" && <p className="command-status" role="status">正在读取插件目录…</p>}
+              {source === "error" && <div className="command-status command-error" role="alert">
                 <p>暂时无法读取插件目录，请稍后重试。</p>
-                <Button variant="outline" onClick={() => {
-                  setLoadState("loading");
-                  setReloadKey(key => key + 1);
-                }}>重新加载</Button>
+                <Button variant="outline" onClick={() => setSource(undefined)}>重新加载</Button>
               </div>}
               {data && !items.length && <div className="command-empty">
                 <span className="command-empty-icon" aria-hidden="true"><Search size={24} variant="soft" trigger="none" /></span>

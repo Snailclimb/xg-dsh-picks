@@ -1,8 +1,8 @@
 import { after } from "next/server";
-import { githubRepositoryOwner } from "../../data/plugin-icon-shared";
+import { selectPresentation } from "./presentation";
 import { directoryPlugin } from "../../lib/directory-card";
 import { directoryUnits, groupDirectory, loadedDirectory } from "../../lib/directory";
-import { findPlugins, readFilters, shorterSearchQuery } from "../../lib/filters";
+import { filterDirectory, readFilters } from "../../lib/filters";
 import { countCategories, featuredCards, type HomeDirectory, type HomePreview } from "../../lib/home-directory";
 import { publicRepositoryMetrics, withRepositoryMetrics } from "./public-repository-metrics";
 import { publicNpmObservations, withObservedNpm } from "./weekly-downloads";
@@ -39,37 +39,19 @@ export async function readHomeDirectory(live: boolean): Promise<HomeDirectory> {
   return directory;
 }
 
-function selectKeys<T>(values: Record<string, T>, keys: Set<string>) {
-  return Object.fromEntries(Array.from(keys).filter(key => Object.hasOwn(values, key)).map(key => [key, values[key]]));
-}
-
-function selectPresentation(presentation: HomeDirectory["presentation"], displayed: readonly { id: string; repositoryUrl: string }[]) {
-  const ids = new Set(displayed.map(plugin => plugin.id));
-  const owners = new Set(displayed.map(plugin => githubRepositoryOwner(plugin.repositoryUrl)?.toLowerCase() ?? ""));
-  return {
-    registry: presentation.registry, authorCounts: selectKeys(presentation.authorCounts, owners),
-    avatars: selectKeys(presentation.avatars ?? {}, owners),
-    icons: { iconByPlugin: selectKeys(presentation.icons.iconByPlugin, ids), authorLogos: selectKeys(presentation.icons.authorLogos, ids) },
-  };
-}
-
 export function homePreview({ plugins, groups, presentation }: HomeDirectory, search: string, now: number): HomePreview {
   const filters = readFilters(search, presentation.registry);
-  const favorites = new Set<string>();
-  const results = findPlugins(plugins, filters, favorites, now, presentation.registry);
+  const taskCounts = countCategories(plugins);
+  const { results, categoryCounts, suggestedQuery } = filterDirectory(plugins, filters, new Set(), now, presentation.registry, taskCounts);
   const units = directoryUnits(results, groupDirectory(filters) ? groups : []);
   const { visible } = loadedDirectory(units, 1);
   const cards = visible.flatMap(unit => unit.type === "group" ? unit.plugins : [unit.plugin]);
   const featured = featuredCards(plugins);
-  const taskCounts = Object.fromEntries(countCategories(plugins));
-  const categoryMatches = filters.category && (filters.query || filters.featured || filters.saved)
-    ? findPlugins(plugins, { ...filters, category: "" }, favorites, now, presentation.registry) : results;
-  const query = !results.length && shorterSearchQuery(filters.query);
+  const totals = Object.fromEntries(taskCounts);
   return {
     plugins: cards, featured, groups: visible.flatMap(unit => unit.type === "group" ? [unit.group] : []),
-    summary: { total: plugins.length, matches: results.length, units: units.length, taskCounts,
-      categoryCounts: filters.query || filters.featured || filters.saved ? Object.fromEntries(countCategories(categoryMatches)) : taskCounts,
-      suggestedQuery: query && findPlugins(plugins, { ...filters, query }, favorites, now, presentation.registry).length ? query : undefined },
+    summary: { total: plugins.length, matches: results.length, units: units.length, taskCounts: totals,
+      categoryCounts: categoryCounts === taskCounts ? totals : Object.fromEntries(categoryCounts), suggestedQuery },
     presentation: selectPresentation(presentation, [...cards, ...featured]),
   };
 }

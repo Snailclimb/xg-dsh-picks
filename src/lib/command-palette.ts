@@ -23,7 +23,7 @@ export type CommandPalettePresentation = {
 };
 
 export type CommandPaletteData = {
-  plugins: DirectoryPlugin[];
+  plugins: readonly DirectoryPlugin[];
   presentation: CommandPalettePresentation;
 };
 

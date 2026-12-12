@@ -2,7 +2,7 @@ import { z } from "zod";
 import { defaultCategories, resolveCategory } from "../../data/category-ids";
 import { githubRepositoryOwner, resolveIconFor } from "../../data/plugin-icon-shared";
 import type { DirectoryPlugin } from "../../data/catalog-types";
-import { dateValue, rankingScore, sortMetric, type Sort } from "../../lib/filters";
+import { pluginSortValue, type Sort } from "../../lib/filters";
 import { directoryPlugin } from "../../lib/directory-card";
 import { directoryPageSize } from "../../lib/directory";
 import { freshnessSnapshot } from "../../lib/metrics";
@@ -86,8 +86,7 @@ function buildRanks(catalog: PublicCatalog, metrics: Metrics, sort: Sort, at: nu
   const scores = catalog.publicCommunityPluginIds.map(id => {
     const plugin = directoryPlugin(withRepositoryMetrics(catalog.publicPlugin(id)!, metrics));
     display.set(id, plugin);
-    const score = sort === "recommended" ? rankingScore(plugin, at) : sort === "newest"
-      ? dateValue(plugin.addedAt) : sortMetric(plugin, sort)?.value ?? -1;
+    const score = pluginSortValue(plugin, sort, at);
     return { id, name: plugin.name, score };
   });
   return { display, scores: JSON.stringify(scores) };

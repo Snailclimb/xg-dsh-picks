@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 import { PluginCardIdentity } from "@/components/plugin-summary";
 import { CatalogPresentation } from "@/components/catalog-presentation";
 import { readPublicCatalog } from "@/server/catalog/public-runtime";
+import { selectPresentation } from "@/server/catalog/presentation";
 import { runtimeCatalogEnabled } from "@/server/catalog/config";
 import { connection } from "next/server";
 import { githubOwnerAvatar } from "@/data/plugin-icons";
@@ -48,9 +49,10 @@ export default async function AuthorPage({ params, searchParams }: Props) {
   if (!author) notFound();
   const { account, plugins } = author;
   const { page, pages, offset } = authorPage((await searchParams).page, plugins.length);
+  const visible = plugins.slice(offset, offset + authorPageSize);
   const avatar = catalog.presentation?.avatars?.[account.toLowerCase()] ?? githubOwnerAvatar(plugins[0].repositoryUrl);
   const href = authorHref(account);
-  return <CatalogPresentation value={catalog.presentation}>
+  return <CatalogPresentation value={selectPresentation(catalog.presentation, visible)}>
     <div className="site-shell">
     <a href="#main-content" className="skip-link">跳到主要内容</a>
     <header className="site-header">
@@ -90,7 +92,7 @@ export default async function AuthorPage({ params, searchParams }: Props) {
       <section aria-labelledby="author-plugins-title">
         <h2 id="author-plugins-title" className={styles.heading}>已收录插件 <span>· {plugins.length}</span></h2>
         <div className="directory-grid">
-          {plugins.slice(offset, offset + authorPageSize).map(plugin => <article key={plugin.id} className="directory-row" data-plugin={plugin.id} data-category={plugin.category}>
+          {visible.map(plugin => <article key={plugin.id} className="directory-row" data-plugin={plugin.id} data-category={plugin.category}>
             <PluginCardIdentity plugin={plugin} categoryLabel={catalog.registry.find(category => category.id === plugin.category)?.label} />
             <div className="directory-row-actions"><Link className="card-link" href={`/plugins/${encodeURIComponent(plugin.id)}`} prefetch={false}>查看详情 →</Link></div>
           </article>)}

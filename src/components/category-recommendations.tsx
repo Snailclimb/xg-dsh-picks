@@ -3,12 +3,9 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import ArrowRight from "kubai-icons-react/icons/arrow-right";
-import type { Plugin } from "@/data/catalog-types";
+import type { categoryRecommendations } from "@/lib/category-recommendations";
 import { pluginHref } from "@/lib/plugin-links";
 import { PluginIcon } from "./plugin-icon";
-
-type Recommendation = Pick<Plugin, "id" | "name" | "author" | "repositoryUrl" | "summary" | "featured">;
-const cardCount = 4;
 
 function createRotation(key: string, initial: number, poolSize: number, slots: number) {
   let offset = initial;
@@ -36,17 +33,13 @@ function createRotation(key: string, initial: number, poolSize: number, slots: n
   };
 }
 
-export function CategoryRecommendations({ category, pluginId, candidates, directorySearch }: {
+export function CategoryRecommendations({ category, pluginId, recommendations, directorySearch }: {
   category: string;
   pluginId: string;
-  candidates: readonly Recommendation[];
+  recommendations: ReturnType<typeof categoryRecommendations>;
   directorySearch: string;
 }) {
-  const featured = candidates.filter(plugin => plugin.featured);
-  const featuredOnly = featured.length >= cardCount;
-  const pinned = featuredOnly ? [] : featured;
-  const pool = featuredOnly ? featured : candidates.filter(plugin => !plugin.featured);
-  const slots = Math.min(cardCount - pinned.length, pool.length);
+  const { pinned, pool, featuredOnly, slots } = recommendations;
   const key = `dsh-picks:category-recommendations:${category}:${featuredOnly ? "featured" : "regular"}`;
   const seed = Array.from(pluginId).reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) >>> 0, 0);
   const initial = pool.length > slots ? seed % pool.length : 0;

@@ -148,11 +148,13 @@ export function PluginDirectory({ plugins, groups, results, counts, directoryPen
 
   useLayoutEffect(() => {
     const index = focusIndex.current;
-    if (index === null || index >= visible.length) return;
+    if (index === null) return;
+    if (directoryPending && !directoryFailed && requestedBatches > 1) return;
     focusIndex.current = null;
+    if (directoryFailed || requestedBatches === 1) return;
     grid.current?.children.item(index)?.querySelector<HTMLElement>("a[href], button[aria-expanded]")
       ?.focus({ preventScroll: true });
-  }, [visible.length]);
+  }, [visible.length, requestedBatches, directoryPending, directoryFailed]);
 
   return (
     <section className="directory-section" id="plugins" aria-labelledby="directory-title">
@@ -240,10 +242,10 @@ export function PluginDirectory({ plugins, groups, results, counts, directoryPen
           <DirectoryGrid gridRef={grid} units={visible} ratings={ratings} sort={filters.sort} suppressStaleBadge={suppressCardStale} {...cards} />
           <div className="directory-load-more">
             <p role="status">已显示 {visible.length} / {unitCount} {grouped ? "项" : "个插件"}</p>
-            {(hasMore || visible.length < unitCount) && <Button variant="outline" aria-controls="directory-grid" onClick={() => {
+            {!directoryFailed && visible.length < unitCount && <Button variant="outline" aria-controls="directory-grid" disabled={!hasMore} onClick={() => {
               focusIndex.current = visible.length;
               onLoadMore(batches + 1);
-            }}>加载更多</Button>}
+            }}>{hasMore ? "加载更多" : "正在读取完整目录…"}</Button>}
           </div>
         </>
       ) : favoritesBlocked ? (

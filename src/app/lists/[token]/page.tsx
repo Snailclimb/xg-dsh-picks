@@ -8,6 +8,7 @@ import { Avatar } from "@/components/community/avatar";
 import { PluginIcon } from "@/components/plugin-icon";
 import { PluginToolsShell } from "@/components/plugin-tools-shell";
 import { readPublicCatalog } from "@/server/catalog/public-runtime";
+import { selectPresentation } from "@/server/catalog/presentation";
 import { sharedList } from "@/server/community/plugin-lists";
 
 export const metadata = { title: "插件清单 | DeepSeek Harness" };
@@ -16,7 +17,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const catalog = await readPublicCatalog();
   const list = await sharedList((await params).token, catalog);
   if (!list) notFound();
-  return <PluginToolsShell><CatalogPresentation value={catalog.presentation}><article className="collection-sheet">
+  const entries = list.entries.map(entry => ({ ...entry, plugin: catalog.publicPlugin(entry.pluginId)! }));
+  const presentation = selectPresentation(catalog.presentation, entries.map(entry => entry.plugin));
+  return <PluginToolsShell><CatalogPresentation value={presentation}><article className="collection-sheet">
     <header className="collection-cover">
       <p className="tools-meta"><List size={18} variant="color" color="var(--violet-11)" trigger="none" aria-hidden="true" />插件清单<span>·</span>{list.entries.length} 款插件</p>
       <h1>{list.title}</h1>
@@ -31,8 +34,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
       )}
     </header>
     {list.entries.length === 0 && <p className="tool-empty">这份清单中的插件已下架。</p>}
-    <ol className="shared-list">{list.entries.map(({ pluginId, note }) => {
-      const plugin = catalog.publicPlugin(pluginId)!;
+    <ol className="shared-list">{entries.map(({ pluginId, note, plugin }) => {
       return <li key={pluginId}><div className="shared-identity">
         <PluginIcon id={plugin.id} category={plugin.category} repositoryUrl={plugin.repositoryUrl} />
         <div><h2><Link href={"/plugins/" + pluginId}>{plugin.name}</Link></h2><p>{plugin.author}</p></div>

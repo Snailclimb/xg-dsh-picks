@@ -82,44 +82,84 @@ export function shorterSearchQuery(query: string) {
   return short === compact ? undefined : short;
 }
 
-export function findPlugins<T extends DirectoryPlugin>(plugins: readonly T[], filters: Filters, favorites: ReadonlySet<string>, now = Date.now(), registry: readonly CategoryDefinition[] = categoryRegistry) {
+function pluginMatcher(filters: Filters, favorites: ReadonlySet<string>, registry: readonly CategoryDefinition[]) {
   const terms = normalize(filters.query).split(/\s+/u).filter(Boolean);
   const task = taskSearch(terms.join(""));
-  const matches = plugins.flatMap((plugin) => {
-    if (filters.category && plugin.category !== filters.category) return [];
-    if (filters.saved && !favorites.has(plugin.id)) return [];
-    if (filters.featured && !plugin.featured) return [];
+  const repository = terms.length === 1
+    ? /^(?:https?:\/\/)?github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?(?:[?#].*)?$/.exec(terms[0])?.[1]
+    : undefined;
+  const neutral = { nameHits: 0, taskMatch: false };
+  return (plugin: DirectoryPlugin) => {
+    if (filters.saved && !favorites.has(plugin.id)) return;
+    if (filters.featured && !plugin.featured) return;
+    if (!terms.length) return neutral;
 
+    const slug = plugin.repositoryUrl.replace(/^https:\/\/github\.com\//i, "").toLowerCase();
+    if (repository) return slug === repository ? neutral : undefined;
+    const purpose = normalize([plugin.name, plugin.shortDescription, plugin.summary, ...plugin.tags, ...plugin.aliases].join(" "));
+    const category = resolveCategory(registry, plugin.category)?.label;
+    const searchable = purpose + " " + normalize([plugin.id, plugin.author, slug, category].join(" "));
+    const taskMatch = task?.keywords.every(group => group.some(word => purpose.includes(word))) ?? false;
+    if (!taskMatch && !terms.every(term => searchable.includes(term))) return;
+    if (filters.sort !== "recommended") return neutral;
     const name = normalize(plugin.name);
-    const searchable = normalize([
-      plugin.name, plugin.author, plugin.summary,
-      resolveCategory(registry, plugin.category)?.label,
-      ...plugin.tags, ...plugin.aliases,
-    ].join(" "));
-    const literalMatch = terms.every((term) => searchable.includes(term));
-    const purpose = task && normalize([plugin.name, plugin.shortDescription || plugin.summary, ...plugin.tags, ...plugin.aliases].join(" "));
-    const taskMatch = task && purpose ? task.keywords.every(group => group.some(word => purpose.includes(word))) : false;
-    if (!literalMatch && !taskMatch) return [];
+    return { nameHits: terms.filter(term => name.includes(term)).length, taskMatch };
+  };
+}
 
-    const nameHits = terms.filter((term) => name.includes(term)).length;
-    return [{ plugin, nameHits, taskMatch }];
-  });
+export function pluginSortValue(plugin: DirectoryPlugin, sort: Sort, now: number) {
+  if (sort === "recommended") return rankingScore(plugin, now);
+  if (sort === "newest") return dateValue(plugin.addedAt);
+  return sortMetric(plugin, sort)?.value ?? -1;
+}
 
-  const order = filters.sort;
-  if (order === "recommended") {
-    return matches.sort((a, b) => b.nameHits - a.nameHits || Number(b.taskMatch) - Number(a.taskMatch) ||
-      rankingScore(b.plugin, now) - rankingScore(a.plugin, now) || a.plugin.id.localeCompare(b.plugin.id)).map(({ plugin }) => plugin);
+function rankedPlugins<T extends DirectoryPlugin>(
+  plugins: readonly T[], filters: Filters, favorites: ReadonlySet<string>, now: number,
+  registry: readonly CategoryDefinition[], counts?: Map<string, number>,
+) {
+  const match = pluginMatcher(filters, favorites, registry);
+  const matches: { plugin: T; nameHits: number; taskMatch: boolean; score: number }[] = [];
+  let total = 0;
+  for (const plugin of plugins) {
+    const inCategory = !filters.category || plugin.category === filters.category;
+    if (!inCategory && !counts) continue;
+    const relevance = match(plugin);
+    if (!relevance) continue;
+    // Category chips count all matches, but only the selected category needs ranking.
+    if (counts) {
+      total++;
+      counts.set(plugin.category, (counts.get(plugin.category) ?? 0) + 1);
+    }
+    if (inCategory) matches.push({ plugin, ...relevance, score: pluginSortValue(plugin, filters.sort, now) });
   }
-  if (order === "newest") {
-    return matches.sort(({ plugin: a }, { plugin: b }) =>
-      dateValue(b.addedAt) - dateValue(a.addedAt) || a.id.localeCompare(b.id)
-    ).map(({ plugin }) => plugin);
-  }
-  return matches.sort(({ plugin: a }, { plugin: b }) => {
-    const first = sortMetric(a, order)?.value ?? -1;
-    const second = sortMetric(b, order)?.value ?? -1;
-    return second - first || (a.id < b.id ? -1 : 1);
+  counts?.set("", total);
+
+  const metricOrder = filters.sort === "stars" || filters.sort === "npm";
+  return matches.sort((a, b) => {
+    const difference = b.nameHits - a.nameHits || Number(b.taskMatch) - Number(a.taskMatch) || b.score - a.score;
+    if (difference) return difference;
+    if (!metricOrder) return a.plugin.id.localeCompare(b.plugin.id);
+    return a.plugin.id < b.plugin.id ? -1 : a.plugin.id > b.plugin.id ? 1 : 0;
   }).map(({ plugin }) => plugin);
+}
+
+export function findPlugins<T extends DirectoryPlugin>(plugins: readonly T[], filters: Filters, favorites: ReadonlySet<string>, now = Date.now(), registry: readonly CategoryDefinition[] = categoryRegistry) {
+  return rankedPlugins(plugins, filters, favorites, now, registry);
+}
+
+export function filterDirectory(
+  plugins: readonly DirectoryPlugin[], filters: Filters, favorites: ReadonlySet<string>, now: number,
+  registry: readonly CategoryDefinition[], taskCounts: ReadonlyMap<string, number>,
+) {
+  const counts = filters.query || filters.saved || filters.featured ? new Map<string, number>() : undefined;
+  const results = rankedPlugins(plugins, filters, favorites, now, registry, counts);
+  const query = results.length ? undefined : shorterSearchQuery(filters.query);
+  let suggestedQuery: string | undefined;
+  if (query) {
+    const match = pluginMatcher({ ...filters, query }, favorites, registry);
+    if (plugins.some(plugin => (!filters.category || plugin.category === filters.category) && match(plugin))) suggestedQuery = query;
+  }
+  return { results, categoryCounts: counts ?? taskCounts, suggestedQuery };
 }
 
 export function sortMetric(plugin: DirectoryPlugin, sort: Sort) {

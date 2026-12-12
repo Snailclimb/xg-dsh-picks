@@ -89,7 +89,7 @@ test("empty command query prioritizes valid recent plugins before pages", () => 
 });
 
 test("plugin command matching reuses directory search semantics", () => {
-  for (const query of ["ｆｏｏ ALICE", "ＦＴ 发布", "automation ci", "编程开发", "release checks"]) {
+  for (const query of ["ｆｏｏ ALICE", "ＦＴ 发布", "automation ci", "编程开发", "release checks", "自动检查 ALICE", "https://github.com/example/foo"]) {
     const groups = buildCommandGroups({ plugins, recentIds: [], query });
     assert.ok(groups[0]?.items.some(item => item.plugin?.id === "foo"), query);
   }

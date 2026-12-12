@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DirectoryPlugin } from "../../src/data/catalog-types";
-import { findPlugins, initialFilters, rankingScore, readFilters, shorterSearchQuery, writeFilters } from "../../src/lib/filters";
+import { filterDirectory, findPlugins, initialFilters, rankingScore, readFilters, shorterSearchQuery, writeFilters } from "../../src/lib/filters";
+import { countCategories } from "../../src/lib/home-directory";
+import { categoryRegistry } from "../../src/data/plugins";
 
 const now = Date.parse("2026-11-16T12:00:00Z");
 const plugin = (id: string, overrides: Partial<DirectoryPlugin> = {}): DirectoryPlugin => ({
@@ -36,6 +38,54 @@ test("name relevance precedes score; filters preserve membership", () => {
   const popular = plugin("popular", { summary: "tool", metrics: { github, npm: { downloads: null } } });
   assert.deepEqual(findPlugins([popular, named], { ...initialFilters, query: "tool" }, new Set(), now).map(p => p.id), ["tool", "popular"]);
   assert.deepEqual(findPlugins([popular, named], { ...initialFilters, saved: true }, new Set(["tool"]), now), [named]);
+});
+
+test("directory searches both descriptions, plugin IDs and repository identities", () => {
+  const item = plugin("unique-id", { name: "Reader", author: "Alice", repositoryUrl: "https://github.com/Org/Reader",
+    shortDescription: "整理阅读笔记", summary: "搜索学术文献并导出引用。" });
+  const other = plugin("similar", { repositoryUrl: "https://github.com/Org/Reader-Plus" });
+  const search = (query: string) => findPlugins([item, other], { ...initialFilters, query }, new Set(), now);
+  for (const query of ["整理阅读", "ＡＬＩＣＥ 笔记 引用", "搜论文", "unique-id", "org/reader 笔记",
+    "https://github.com/ORG/reader", "github.com/org/Reader.git/", "https://github.com/Org/Reader/?tab=readme#install"]) {
+    assert.deepEqual(search(query), [item], query);
+  }
+  assert.deepEqual(search("github"), []);
+});
+
+test("category counts span all categories while results and suggestions respect every filter", () => {
+  const paper = plugin("paper", { category: "research", shortDescription: "论文索引", featured: "精选" });
+  const editor = plugin("editor", { category: "writing", summary: "论文改写", featured: "精选" });
+  const other = plugin("other", { category: "research", summary: "论文引用" });
+  const items = [paper, editor, other];
+  const totals = countCategories(items);
+  const filters = { ...initialFilters, category: "research", query: "论文", saved: true, featured: true };
+  const favorites = new Set(["paper", "editor", "other"]);
+  const result = filterDirectory(items, filters, favorites, now, categoryRegistry, totals);
+  assert.deepEqual(result.results, [paper]);
+  assert.deepEqual(result.categoryCounts, countCategories([paper, editor]));
+  assert.equal(result.suggestedQuery, undefined);
+  const missing = { ...filters, query: "论文排版" };
+  assert.equal(filterDirectory(items, missing, favorites, now, categoryRegistry, totals).suggestedQuery, "论文");
+  favorites.delete("paper");
+  const excluded = filterDirectory(items, missing, favorites, now, categoryRegistry, totals);
+  assert.equal(excluded.suggestedQuery, undefined);
+  assert.deepEqual(excluded.categoryCounts, new Map([["", 0]]));
+  assert.deepEqual(totals, countCategories(items));
+});
+
+test("an empty search skips text and only reads each matched date once for ranking", () => {
+  let dates = 0;
+  const items = Array.from({ length: 40 }, (_, i) => ({
+    ...plugin("example-" + i), category: i % 2 ? "research" : "development",
+    get summary(): string { throw new Error("unneeded search text"); },
+    get addedAt() { dates++; return "2026-11-01"; },
+  }));
+  for (const sort of ["recommended", "newest", "stars", "npm"] as const) {
+    dates = 0;
+    const result = findPlugins(items, { ...initialFilters, sort, category: "research" }, new Set(), now);
+    assert.equal(result.length, 20);
+    assert.equal(dates, sort === "recommended" || sort === "newest" ? 20 : 0);
+  }
 });
 
 test("Chinese task queries prefer the requested capability and still respect directory filters", () => {

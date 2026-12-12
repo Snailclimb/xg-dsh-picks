@@ -9,6 +9,7 @@ import { formatCount, freshnessSnapshot } from "@/lib/metrics";
 import { weekDate, weeklyRising } from "@/lib/weekly-rising";
 import { pluginsWithWeeklyDownloads } from "@/server/catalog/weekly-downloads";
 import { readPublicCatalog } from "@/server/catalog/public-runtime";
+import { selectPresentation } from "@/server/catalog/presentation";
 
 export const metadata = { title: "本周上升榜 | DeepSeek Harness" };
 
@@ -27,7 +28,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const category = options.find(item => item.id === requested)?.id ?? "";
   const { coverage, end, rows } = weeklyRising(await pluginsWithWeeklyDownloads(catalog), category, freshnessSnapshot());
   const path = "/trending" + (category ? "?category=" + encodeURIComponent(category) : "");
-  return <PluginToolsShell><CatalogPresentation value={catalog.presentation}><article className="rising-board">
+  const presentation = selectPresentation(catalog.presentation, rows.map(row => row.plugin));
+  return <PluginToolsShell><CatalogPresentation value={presentation}><article className="rising-board">
     <header className="rising-heading">
       <h1>本周上升榜</h1>
       {rows.length > 0 && <div className="tool-actions"><CopyPageLink path={path} label="分享榜单" /></div>}
