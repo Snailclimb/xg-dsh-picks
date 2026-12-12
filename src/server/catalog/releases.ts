@@ -9,7 +9,8 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { editorialRecord, review as reviewSchema, type Identity } from "../../../scripts/data/schema";
 import { collectAuthorAvatars } from "../../../scripts/data/avatar-collection";
-import { githubRepositoryOwner } from "../../data/plugin-icons";
+import { githubRepositoryOwner } from "../../data/plugin-icon-shared";
+import { releaseAvatarOverrides } from "./release-avatars";
 import { recordAudit } from "../admin/audit";
 import type { AdminIdentity } from "../admin/auth";
 import { assertActorLive, lockAdminUser, lockRoleGuard } from "../admin/guard";
@@ -94,10 +95,18 @@ async function writeRelease(raw: unknown, actor: AdminIdentity | Pick<AdminIdent
   const requested = requestedIds.length ? await catalogDatabase().select({ mapping: catalogPluginRevision.mapping })
     .from(catalogPluginRevision).where(inArray(catalogPluginRevision.id, requestedIds)) : [];
   const preflightUrls = requested.flatMap(({ mapping }) => typeof mapping?.repositoryUrl === "string" ? [mapping.repositoryUrl] : []);
+  if (admission) preflightUrls.push(admission.mapping.repositoryUrl);
   const [latest] = await catalogDatabase().select({ snapshot: catalogObservation.snapshot }).from(catalogObservation)
     .orderBy(desc(catalogObservation.capturedAt), desc(catalogObservation.id)).limit(1);
-  const avatarSnapshot = structuredClone(latest?.snapshot ?? { schemaVersion: 1 as const, repositories: {}, plugins: {} });
+  const avatarSnapshot = structuredClone(latest?.snapshot ?? current.pkg.observation.snapshot);
+  avatarSnapshot.authorAvatars = { ...avatarSnapshot.authorAvatars, ...releaseAvatarOverrides(preflightUrls,
+    avatarSnapshot.authorAvatars, current.pkg.observation.snapshot.authorAvatars, current.pkg.authorAvatars) };
   await collectAuthorAvatars(avatarSnapshot, preflightUrls);
+  const refreshed = Object.fromEntries(preflightUrls.flatMap(url => {
+    const owner = githubRepositoryOwner(url)?.toLowerCase();
+    const avatar = owner && avatarSnapshot.authorAvatars?.[owner];
+    return owner && avatar ? [[owner, avatar] as const] : [];
+  }));
 
   return catalogDatabase().transaction(async (tx) => {
     if (!(await tryCatalogTransactionLock(tx))) throw new AdminError(409, "RELEASE_BUSY");
@@ -292,13 +301,15 @@ async function writeRelease(raw: unknown, actor: AdminIdentity | Pick<AdminIdent
       }
 
       const releaseId = "rel-" + generatedAt.replace(/[:.]/g, "-").toLowerCase() + "-" + randomUUID().slice(0, 8);
-      const owners = new Set(revisions.flatMap(({ mapping }) => {
-        const owner = typeof mapping?.repositoryUrl === "string" ? githubRepositoryOwner(mapping.repositoryUrl) : undefined;
-        return owner ? [owner.toLowerCase()] : [];
-      }));
-      const frozenAvatars = Object.fromEntries(Object.entries(avatarSnapshot.authorAvatars ?? {}).filter(([owner, avatar]) =>
-        owners.has(owner) && (!observation.snapshot.authorAvatars?.[owner] ||
-          avatar.checkedAt > observation.snapshot.authorAvatars[owner].checkedAt)));
+      const frozenAvatars = releaseAvatarOverrides(
+        projection.editorial.filter(e => e.publicationStatus === "published").map(e => e.mapping.repositoryUrl),
+        observation.snapshot.authorAvatars, baseline.pkg.observation.snapshot.authorAvatars,
+        baseline.pkg.authorAvatars, refreshed,
+      );
+      const admissionOwner = admission && githubRepositoryOwner(admission.mapping.repositoryUrl)?.toLowerCase();
+      const admissionAvatar = admissionOwner && (frozenAvatars[admissionOwner] ?? observation.snapshot.authorAvatars?.[admissionOwner]);
+      const admissionLogo = admission && projection.manifest.authorLogos[admission.id];
+      if (admission && !admissionLogo && !admissionAvatar) throw new Error("未能取得项目图标或作者头像，请核对后重试");
       const pkg: ReleaseInputPackage = {
         schemaVersion: 1,
         baselineReleaseId: baseline.release.id,
@@ -383,6 +394,8 @@ async function writeRelease(raw: unknown, actor: AdminIdentity | Pick<AdminIdent
       return {
         releaseId,
         ...(intro ? { introDraft } : {}),
+        ...(admissionLogo ? { iconSource: { kind: "project-logo" as const, url: admissionLogo.sourceUrl } }
+          : admissionAvatar ? { iconSource: { kind: "author-avatar" as const, url: admissionAvatar.sourceUrl } } : {}),
         baselineReleaseId: baseline.release.id,
         sourceCommit: commit,
         dataFingerprint: projection.fingerprint,

@@ -1,5 +1,7 @@
 import { pluginIntroImageBase } from "../../src/data/plugin-media";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import sharp from "sharp";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,13 +49,20 @@ const hostGuide = "普通用户可下载主项目，安装后在主界面中打�
 const readme = (name: string) => "把待办事项整理为清单，一眼看清还需要完成哪些工作。\n![清单](assets/list.png)\n\ndsh plugin add github:author/" + name;
 function sourceHttp() {
   return new HttpClient(configSchema.parse(config), undefined, async input => {
-    const [, , owner, name, endpoint] = new URL(String(input)).pathname.split("/");
+    const url = new URL(String(input));
+    const [, , owner, name, endpoint] = url.pathname.split("/");
     assert.equal(owner, "author");
     const id = names.indexOf(name) + 1;
     if (!id || name === "broken") return Response.json({}, { status: 404 });
     if (!endpoint) return Response.json({ id, private: false, html_url: "https://github.com/author/" + name,
       owner: { login: "author" }, default_branch: "main", stargazers_count: name === "below" ? 49 : 50,
       archived: false, pushed_at: null, license: null });
+    if (name === "valid" && endpoint === "contents") {
+      const path = url.pathname.split("/").pop();
+      if (path === "package.json" || path === "icon.svg") return Response.json({ path, type: "file", encoding: "base64",
+        content: Buffer.from(path === "package.json" ? '{"icon":"icon.svg"}' :
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/></svg>').toString("base64") });
+    }
     if (endpoint === "commits") return Response.json({ sha });
     if (endpoint === "git") return Response.json({ truncated: false, tree: [{ type: "blob", path: "README.md" }] });
     if (endpoint === "readme" && ["host-only", "internal", "unverified"].includes(name))
@@ -142,6 +151,11 @@ test("mixed list publishes visible entries, skips prior decisions and rolls back
       sourceCommit: sha, editorial: [], reviews: [], groups: [], icons: { authorLogos: {}, iconByPlugin: {} }, assets: {},
       observation: { id: "00000000-0000-4000-8000-000000000000", snapshot: { schemaVersion: 1, plugins: {}, repositories: {} } },
       selected: { pluginRevisionIds: [], groupRevisionIds: [] }, affectedPluginIds: [], dataFingerprint: sha };
+    // No test needs the live GitHub avatar service.
+    const avatar = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#128a90" } }).webp().toBuffer();
+    const hash = createHash("sha256").update(avatar).digest("hex").slice(0, 12);
+    pkg.observation.snapshot.authorAvatars = { author: { sourceUrl: "https://github.com/author.png?size=128",
+      path: "/author-avatars/author-" + hash + ".webp", bytesBase64: avatar.toString("base64"), checkedAt: new Date().toISOString() } };
     await db.insert(catalogRelease).values({ id: "admission-test", sourceCommit: sha, inputPackage: pkg, dataFingerprint: "a".repeat(64) });
     await db.insert(catalogReleaseState).values({ id: true, activeReleaseId: "admission-test" });
     await db.insert(adminUser).values({ username: "admitter", name: "Test", email: "test@example.com", role: "admin" });
@@ -195,6 +209,10 @@ test("mixed list publishes visible entries, skips prior decisions and rolls back
     assert.deepEqual(catalog.publicPlugins.map(p => p.id).sort(), ["author-scheduled", "author-valid"]);
     assert.equal(catalog.publicPlugin("author-valid")?.metrics.github?.stars, 50);
     assert.equal(catalog.releaseId, batch.rows[5].releaseId);
+    assert.equal(scheduled.admission.rows[0].iconSource?.kind, "author-avatar");
+    assert.equal(batch.rows[5].iconSource?.kind, "project-logo");
+    assert.ok(catalog.presentation.icons.authorLogos["author-valid"].path.startsWith("/api/catalog/logo/author-valid."));
+    assert.ok(catalog.presentation.avatars?.author);
     assert.equal((await db.select().from(catalogRelease)).length, 3);
 
     // A source checkout can join the same independent group as a confirmed registry package.

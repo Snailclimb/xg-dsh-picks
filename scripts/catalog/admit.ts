@@ -11,6 +11,7 @@ import { catalogDbEnabled, runtimeCatalogEnabled } from "../../src/server/catalo
 import { closeCatalogDatabase } from "../../src/server/catalog/db";
 import { requireBaseline } from "../../src/server/catalog/http";
 import { authorizeCli, publishAdmission } from "../../src/server/catalog/releases";
+import { uploadLogo } from "../../src/server/catalog/logos";
 import { AdminError } from "../../src/server/admin/http";
 import { projectRoot, saveReport } from "../data/storage";
 import { admissionHttp, prepareAdmission, resolveListed, type ListedSource } from "./admission-source";
@@ -28,8 +29,8 @@ export async function admitList(inputs: (string | ListedSource)[], username: str
   http: admissionHttp, writeCopy: prepareCopy, upload: publishImage,
 }) {
   if (!catalogDbEnabled() || !runtimeCatalogEnabled()) throw new Error("正式收录要求编辑与公开目录均使用数据库");
-  await authorizeCli(username);
-  const rows: { input: string; status: "published" | "rejected" | "skipped"; candidateId?: string; reason?: string; path?: string; releaseId?: string }[] = [];
+  const operator = await authorizeCli(username);
+  const rows: { input: string; status: "published" | "rejected" | "skipped"; candidateId?: string; reason?: string; path?: string; releaseId?: string; iconSource?: { kind: string; url: string } }[] = [];
   const reportId = "run-" + new Date().toISOString().replace(/[:.]/g, "-").toLowerCase() + "-" + randomUUID().slice(0, 8);
   const dir = join(process.env.DSH_DATA_REPORT_DIR || join(projectRoot, "reports/data/catalog"), "admissions");
   if (inputs.length) await saveReport(dir, reportId, { inputs, rows });
@@ -46,18 +47,24 @@ export async function admitList(inputs: (string | ListedSource)[], username: str
       }
       const source = typeof input === "string" ? await resolveListed(input, http) : input;
       const categories = registryFromPackage(pkg).filter(row => !row.redirectTo).map(row => row.id);
-      const { item, cover } = await prepareAdmission(source, categories, http, services.writeCopy,
+      const { item, icon, cover } = await prepareAdmission(source, categories, http, services.writeCopy,
         async identity => {
           checkAdmissionBaseline(pkg, identity, true);
           await precheckAdmission(identity, true);
         }, services.reviewInstall);
       checkAdmissionBaseline(pkg, { ...item, names: [item.fields.name, ...item.fields.aliases] });
       await precheckAdmission(item);
+      if (icon) {
+        const asset = await uploadLogo({ bytes: icon.bytes, contentType: "image/png", meta: icon.meta,
+          actor: { id: operator.id, username, role: "admin" } });
+        item.icon = { kind: "logo", sha256: asset.sha256, path: "/plugin-icons/" + item.id + "." + asset.sha256.slice(0, 8) + ".webp", ...icon.meta };
+      }
       const uploaded = await services.upload(item.id, cover);
       if (uploaded.url !== item.fields.introImageUrl) throw new Error("代表图上传地址与发布地址不一致");
       item.reason += "\n" + uploaded.provenance;
       const release = await publishAdmission(item, username);
-      rows.push({ input: label, status: "published", path: "/plugins/" + item.id, releaseId: release.releaseId });
+      rows.push({ input: label, status: "published", path: "/plugins/" + item.id, releaseId: release.releaseId,
+        ...("iconSource" in release ? { iconSource: release.iconSource } : {}) });
     } catch (error) {
       if (error instanceof MissingInstallGuide) {
         try {

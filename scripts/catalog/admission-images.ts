@@ -35,6 +35,24 @@ function pinnedImage(link: string, slug: string, sha: string, doc: string, branc
   return new URL(file.split("/").map(encodeURIComponent).join("/"), base);
 }
 
+/** Only an explicitly named logo in this install unit's own README is safe to choose automatically. */
+export function readmeLogo(doc: AuthorDocument | null, slug: string, sha: string, branch: string, subpath: string, names: string[]) {
+  if (!doc || posix.dirname(doc.path) !== (subpath || ".")) return;
+  const normalize = (label: string) => label.toLowerCase().replace(/[\s._/-]+/g, "");
+  const products = new Set(names.filter(Boolean).map(normalize).filter(Boolean));
+  for (const { label, link } of references(doc.text)) {
+    const normalized = normalize(label);
+    const product = normalized.replace(/^(?:logo|icon|标志|图标)|(?:logo|icon|标志|图标)$/g, "");
+    if (product === normalized || !products.has(product)) continue;
+    let url: URL;
+    try { url = pinnedImage(link, slug, sha, doc.path, branch); } catch { continue; }
+    if (url.hostname !== "raw.githubusercontent.com") continue;
+    const path = url.pathname.split("/").slice(4).map(decodeURIComponent).join("/");
+    if ((!subpath || path.startsWith(subpath + "/")) && /\.(svg|png|webp|jpe?g)$/i.test(path))
+      return { path, basis: "作者在该安装单元的 README 中将此图标注为 " + label.slice(0, 150) + "。" };
+  }
+}
+
 export function authorImage(link: string, readme: string, slug: string, sha: string, doc: string, branch: string) {
   if (!references(readme).some(ref => ref.link === link)) throw new Error("代表图缺少 README 出处");
   return pinnedImage(link, slug, sha, doc, branch);

@@ -5,7 +5,7 @@ import { candidateLockKey } from "./config";
 import { catalogDatabase, type CatalogTransaction } from "./db";
 import { catalogErasureLockKey, erasedCandidateDigests, erasedDigest } from "./erased-identities";
 import { categoryFallbackIcon } from "./icons";
-import { catalogCandidate, catalogErasedIdentity, catalogGroupRevision, catalogPlugin, catalogPluginRevision, catalogReview, type ReleaseInputPackage } from "./schema";
+import { catalogCandidate, catalogErasedIdentity, catalogGroupRevision, catalogPlugin, catalogPluginRevision, catalogReview, type PluginIconConfig, type ReleaseInputPackage } from "./schema";
 import { tryCatalogTransactionLock } from "./lock";
 import { recordAudit } from "../admin/audit";
 import { activeBaseline, baselineEditorial } from "./store";
@@ -13,6 +13,7 @@ import { candidateIdentityKey } from "./validation";
 
 export type Admission = {
   id: string;
+  icon?: Extract<PluginIconConfig, { kind: "logo" }>;
   fields: Omit<Editorial, "id" | "candidateId" | "mapping" | "verification" | "publicationStatus">;
   mapping: Editorial["mapping"];
   repository: NonNullable<Observations["repositories"][string]["repository"]>;
@@ -153,7 +154,7 @@ export async function stageAdmission(tx: CatalogTransaction, pkg: ReleaseInputPa
     npmPackages: [...new Set([...(existing?.npmPackages ?? []), ...packages])] }).where(eq(catalogCandidate.candidateId, candidateId));
   const [revision] = await tx.insert(catalogPluginRevision).values({
     pluginId: id, sourceCandidateId: candidateId, sourceReviewId: review.id, baselineReleaseId, state: "ready", fields, mapping,
-    icon: categoryFallbackIcon(fields.category), editorId: actor.id, editorName: actor.username,
+    icon: item.icon ?? categoryFallbackIcon(fields.category), editorId: actor.id, editorName: actor.username,
   }).returning();
   return revision;
 }

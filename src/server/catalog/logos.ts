@@ -36,7 +36,7 @@ export async function uploadLogo(input: {
   bytes: Uint8Array;
   contentType: string;
   meta: unknown;
-  actor: AdminIdentity;
+  actor: Pick<AdminIdentity, "id" | "username" | "role">;
 }) {
   await requireBaseline();
   const contentType = input.contentType.split(";")[0].trim().toLowerCase();

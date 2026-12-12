@@ -10,7 +10,8 @@ import { githubUrl, npmUrl, parseHead, parseNpmLatest, parseNpmRepository, parse
 import { prepareCopy } from "./admission-author";
 import { providerCliInstall, resolveExtensionInstall, type ExtensionInstall } from "./admission-install";
 import { checkInstallGuides, reviewInstall } from "./admission-install-review";
-import { authorImage, imageCandidates } from "./admission-images";
+import { packageIcon } from "./admission-icon";
+import { authorImage, imageCandidates, readmeLogo } from "./admission-images";
 export { authorImage } from "./admission-images";
 
 export type ListedSource = { repositoryUrl: string; subpath: string; npmPackage?: string; repoId?: number | null; ref?: string };
@@ -227,5 +228,8 @@ export async function prepareAdmission(source: ListedSource, categories: string[
     reason: [sourceDocUrl, command, ...(extension?.files.map(blob) ?? []), evidence.slice(0, 600)].join("\n"),
     repository: { sourceUrl: repositoryUrl.href, fetchedAt: checkedAt, lastSuccessAt: checkedAt, status: "ok", errorCode: null, value: repo } };
   const candidates = selected ? [selected, ...images.filter(entry => entry !== selected)] : images;
-  return { item, cover: { candidates, name: copy.name, summary: copy.summary, evidence, sourceDocUrl } };
+  const icon = await packageIcon(manifest, subpath, path => optionalJson(http, pinned("contents", ...path.split("/"))),
+    blob, copy.name, date, readmeLogo(doc, canonical, sha, repo.defaultBranch, subpath,
+      [copy.name, verifiedNpm ?? "", subpath ? posix.basename(subpath) : canonical.split("/")[1]]));
+  return { item, icon, cover: { candidates, name: copy.name, summary: copy.summary, evidence, sourceDocUrl } };
 }
