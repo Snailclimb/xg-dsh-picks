@@ -9,6 +9,7 @@ import { exchangeGithubIdentity, getGithubLink } from "../../src/server/communit
 import { loginProviders, wechatLoginConfig, wechatWebhookConfig } from "../../src/server/community/wechat-config";
 import { defaultWechatProfile } from "../../src/server/community/wechat-profile";
 import { decrypt, signature, xmlFields } from "../../src/server/community/wechat-protocol";
+import { receiveWechatWebhook } from "../../src/server/community/wechat-webhook";
 import { approveFixtureComment, assertTestEnvironment, makeTestUser, testSessions } from "./test-sessions";
 
 const origin = assertTestEnvironment();
@@ -153,6 +154,62 @@ test("independent WeChat crypto vector, URL verification, payload limits, duplic
     await deliver(raw.replace("<Content>", "<MsgType>text</MsgType><Content>")),
     await deliver(event("x".repeat(33_000), sender)),
   ]) assert.equal(bad.status, 403);
+});
+
+test("only configured exact keywords use images, preserving login codes and text fallbacks", async () => {
+  const original = process.env.WECHAT_PASSIVE_REPLIES_JSON;
+  const images = process.env.WECHAT_KEYWORD_IMAGES_JSON;
+  const sender = "image_" + prefix;
+  const send = async (xml: string) => {
+    const encrypted = cipher(xml);
+    const response = await receiveWechatWebhook(new Request(origin + webhook + "?" + envelope(encrypted), {
+      method: "POST", body: "<xml><Encrypt>" + encrypted + "</Encrypt></xml>",
+    }));
+    assert.equal(response.status, 200);
+    const raw = await response.text();
+    const wrapper = xmlFields(raw);
+    const payload = wrapper.get("Encrypt")!;
+    assert.equal(wrapper.get("MsgSignature"), sign([wrapper.get("TimeStamp")!, wrapper.get("Nonce")!, payload]));
+    return { raw, plain: decrypt(props, payload) };
+  };
+  const text = async (content: string) => {
+    const fields = xmlFields((await send(event(content, sender))).plain);
+    assert.equal(fields.get("MsgType"), "text");
+    return fields.get("Content");
+  };
+  try {
+    process.env.WECHAT_PASSIVE_REPLIES_JSON = JSON.stringify({ welcome: "欢迎", keywords: [
+      { mode: "exact", keyword: "合作", reply: "原文字" },
+      { mode: "contains", keyword: "合作", reply: "其他合作" },
+      { mode: "exact", keyword: "验证码", reply: "保留指令" },
+    ] });
+    process.env.WECHAT_KEYWORD_IMAGES_JSON = JSON.stringify({ 合作: "media_fixture-123", 验证码: "reserved_fixture" });
+    const sub = await send(event("", sender, "event"));
+    const welcome = xmlFields(sub.plain).get("Content")!;
+    assert.match(welcome, /^欢迎\n\n插件站验证码：\d{6}/);
+    const xml = event(" 合作 ", sender);
+    const image = await send(xml);
+    assert.deepEqual(await send(xml), image);
+    assert.match(image.plain, /<MsgType><!\[CDATA\[image\]\]><\/MsgType><Image><MediaId><!\[CDATA\[media_fixture-123\]\]><\/MediaId><\/Image><\/xml>$/);
+    assert.doesNotMatch(image.plain, /<Content>|验证码/);
+    assert.equal(await text("商务合作"), "其他合作");
+    assert.equal(await text("登录 合作"), "请按网页提示发送完整口令。");
+    const browser = new Browser();
+    const challenge = await must(browser.send(api, "POST", { purpose: "login", method: "verification-code", destination }), 201);
+    const verificationCode = welcome.match(/验证码：(\d{6})/)![1];
+    await must(browser.send(api + "/" + challenge.id + "/complete", "POST", { verificationCode }), 200);
+    fixtureUsers.add((await must(browser.send("/api/account/session"), 200)).viewer.id);
+    for (const bad of ["{", '{"合作":"https://example.invalid/image"}', "null"]) {
+      process.env.WECHAT_KEYWORD_IMAGES_JSON = bad;
+      assert.equal(await text("合作"), "原文字");
+    }
+    assert.match((await text("验证码"))!, /^插件站验证码：\d{6}/);
+  } finally {
+    if (original === undefined) delete process.env.WECHAT_PASSIVE_REPLIES_JSON;
+    else process.env.WECHAT_PASSIVE_REPLIES_JSON = original;
+    if (images === undefined) delete process.env.WECHAT_KEYWORD_IMAGES_JSON;
+    else process.env.WECHAT_KEYWORD_IMAGES_JSON = images;
+  }
 });
 
 test("signed WeChat login preserves destination, sets a Better Auth session once, then reuses the same community user", async () => {

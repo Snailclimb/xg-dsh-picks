@@ -9,12 +9,16 @@ function text(body: string, status = 200, xml = false) {
   } });
 }
 
-function passiveReply(replies: WechatReplies, event: ReturnType<typeof message>) {
+function passiveReply(replies: WechatReplies, event: ReturnType<typeof message>, images?: ReadonlyMap<string, string>) {
   if (event.type === "event") return event.event === "subscribe" ? replies.welcome : undefined;
   if (event.type !== "text") return replies.fallback;
   const content = event.content.trim();
-  return replies.keywords.find(rule => rule.mode === "exact" && content === rule.keyword)?.reply
-    ?? replies.keywords.find(rule => rule.mode === "contains" && content.includes(rule.keyword))?.reply
+  const exact = replies.keywords.find(rule => rule.mode === "exact" && content === rule.keyword);
+  if (exact) {
+    const imageMediaId = images?.get(content);
+    return imageMediaId ? { imageMediaId } : exact.reply;
+  }
+  return replies.keywords.find(rule => rule.mode === "contains" && content.includes(rule.keyword))?.reply
     ?? replies.fallback;
 }
 
@@ -53,7 +57,8 @@ export async function receiveWechatWebhook(request: Request) {
     const issueCode = (subscribed || requested) && Boolean(wechatLoginConfig());
     const command = issueCode ? "issue-code" : event.type === "text" ? parseCommand(event.content) : undefined;
     const reserved = event.type === "text" && /^(?:登录|绑定)(?:\s|$)/.test(event.content.trim());
-    const fallback = issueCode && requested ? undefined : reserved ? "请按网页提示发送完整口令。" : passiveReply(config.replies, event);
+    const fallback = issueCode && requested ? undefined : reserved ? "请按网页提示发送完整口令。"
+      : passiveReply(config.replies, event, command || requested ? undefined : config.keywordImages);
     const reply = await processDelivery(config, event.key, event.from, command, fallback,
       result => encryptedReply(config, event.from, event.to, result));
     return text(reply, 200, reply !== "success");

@@ -14,6 +14,24 @@ const configuration = z.strictObject({
 });
 export type WechatReplies = z.infer<typeof configuration>;
 
+// Keep optional image overrides separate so a broken mapping cannot disable login.
+function keywordImages() {
+  const images = new Map<string, string>();
+  const raw = process.env.WECHAT_KEYWORD_IMAGES_JSON?.trim();
+  if (!raw) return images;
+  try {
+    const values = JSON.parse(raw);
+    if (values && typeof values === "object" && !Array.isArray(values)) {
+      for (const [keyword, id] of Object.entries(values)) {
+        if (typeof id === "string" && /^[A-Za-z0-9_-]{10,256}$/.test(id)) images.set(keyword, id);
+      }
+    }
+  } catch {
+    // Retain the existing text replies for invalid JSON.
+  }
+  return images;
+}
+
 export function wechatWebhookConfig() {
   const appId = process.env.WECHAT_APP_ID?.trim();
   const token = process.env.WECHAT_WEBHOOK_TOKEN?.trim();
@@ -27,7 +45,7 @@ export function wechatWebhookConfig() {
   const raw = process.env.WECHAT_PASSIVE_REPLIES_JSON?.trim();
   let replies: WechatReplies;
   try { replies = configuration.parse(raw ? JSON.parse(raw) : {}); } catch { return; }
-  return { appId, token, aesKey, hashKey: Buffer.from(hashKey, "hex"), replies };
+  return { appId, token, aesKey, hashKey: Buffer.from(hashKey, "hex"), replies, keywordImages: keywordImages() };
 }
 
 export function wechatLoginConfig() {

@@ -5,6 +5,7 @@ import { account, session, user } from "./auth-schema";
 import { database } from "./db";
 import { CommunityError } from "./store";
 import { defaultWechatProfile, wechatAccountEmailSuffix } from "./wechat-profile";
+import type { WechatReply } from "./wechat-protocol";
 import { wechatBrowser, wechatChallenge, wechatDelivery, wechatIdentity, wechatLimit, wechatLoginCode } from "./wechat-schema";
 
 type Tx = Parameters<Parameters<ReturnType<typeof database>["transaction"]>[0]>[0];
@@ -332,7 +333,7 @@ export async function completeChallenge<T>(config: ChallengeConfig, proof: Brows
 }
 
 export async function processDelivery(config: ChallengeConfig, eventKey: string, openId: string,
-  command: ReturnType<typeof parseCommand> | "issue-code", defaultReply: string | undefined, prepare: (text?: string) => string) {
+  command: ReturnType<typeof parseCommand> | "issue-code", defaultReply: WechatReply | undefined, prepare: (reply?: WechatReply) => string) {
   const now = new Date();
   return database().transaction(async tx => {
     await tx.execute(sql`set local statement_timeout = '900ms'`);
@@ -346,7 +347,7 @@ export async function processDelivery(config: ChallengeConfig, eventKey: string,
     let reply = defaultReply;
     if (command === "issue-code") {
       const instruction = await issueLoginCode(tx, config, openId, now);
-      reply = defaultReply ? defaultReply + "\n\n" + instruction : instruction;
+      reply = typeof defaultReply === "string" && defaultReply ? defaultReply + "\n\n" + instruction : instruction;
     } else if (command) {
       if (!command.bare) reply = "口令无效或已过期，请回到网页重新获取。";
       if (await allow(tx, "sender:" + digest(config, "sender", openId), 10, recent, now)) {

@@ -94,12 +94,17 @@ export function message(fields: Map<string, string>, now = Date.now()) {
   return { from, to, type, event, content, key };
 }
 
-export function encryptedReply(config: CryptoConfig, recipient: string, sender: string, reply: string | undefined) {
+export type WechatReply = string | { imageMediaId: string };
+
+export function encryptedReply(config: CryptoConfig, recipient: string, sender: string, reply: WechatReply | undefined) {
   if (!reply) return "success";
   const timestamp = String(Math.floor(Date.now() / 1000));
   const nonce = randomBytes(12).toString("hex");
+  const body = typeof reply === "string"
+    ? field("MsgType", "text") + field("Content", reply)
+    : field("MsgType", "image") + "<Image>" + field("MediaId", reply.imageMediaId) + "</Image>";
   const plain = "<xml>" + field("ToUserName", recipient) + field("FromUserName", sender) +
-    field("CreateTime", timestamp) + field("MsgType", "text") + field("Content", reply) + "</xml>";
+    field("CreateTime", timestamp) + body + "</xml>";
   const ciphertext = encrypt(config, plain);
   return "<xml>" + field("Encrypt", ciphertext) + field("MsgSignature", signature(config.token, timestamp, nonce, ciphertext)) +
     "<TimeStamp>" + timestamp + "</TimeStamp>" + field("Nonce", nonce) + "</xml>";
