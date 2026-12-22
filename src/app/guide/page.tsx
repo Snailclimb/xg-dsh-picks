@@ -17,7 +17,7 @@ export const metadata = {
 const topics = [
   { id: "find", title: "查找与安装" },
   { id: "favorites", title: "收藏插件" },
-  { id: "updates", title: "消息与更新" },
+  { id: "updates", title: "消息中心" },
   { id: "community", title: "评分与讨论" },
   { id: "feedback", title: "提交与反馈" },
 ] as const;
@@ -57,8 +57,8 @@ export default function GuidePage() {
           <p><Link href="/account?tab=favorites">查看我的收藏</Link></p>
         </section>
         <section id="updates" aria-labelledby="updates-title" tabIndex={-1}>
-          <h2 id="updates-title">消息与更新</h2>
-          <p>收藏插件后，符合条件的版本更新、公告与新评论会出现在消息中心；收到回复或评论获赞时也会提醒。</p>
+          <h2 id="updates-title">消息中心</h2>
+          <p>收藏的插件有新评论、有人回复你或给你的评论点赞时，消息中心会提醒你。</p>
           <p>消息可逐条标为已读，也可将当前已加载的消息批量标为已读。较早的消息可通过「加载更多」查看。</p>
           <p><Link href="/account?tab=notifications">打开消息中心</Link></p>
         </section>

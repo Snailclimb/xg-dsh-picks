@@ -1,12 +1,14 @@
+import { useState } from "react";
 import Link from "next/link";
 import ArrowRight from "kubai-icons-react/icons/arrow-right";
 import TrendingUp from "kubai-icons-react/icons/trending-up";
 import { pluginHref } from "@/lib/plugin-links";
 import { formatCount } from "@/lib/metrics";
-import type { FeaturedCard } from "@/lib/home-directory";
+import { featuredPreviewSize, type FeaturedCard } from "@/lib/home-directory";
 import { AuthorHoverCard } from "./author-hover-card";
 import { PluginIcon } from "./plugin-icon";
 import { DirectoryStar } from "./directory-plugin-card";
+import { DisclosureChevron } from "./ui/disclosure-chevron";
 import { Button } from "./ui/button";
 
 const recommendations: Partial<Record<string, { task: string; reason: string; condition: string }>> = {
@@ -60,25 +62,35 @@ function FeaturedStars({ stars, subpath }: Pick<FeaturedCard, "stars" | "subpath
   </span>;
 }
 
-export function FeaturedPlugins({ featured, search, onViewAll, onOpenPlugin }: {
+export function FeaturedPlugins({ featured, total, search, onViewAll, onOpenPlugin }: {
   featured: readonly FeaturedCard[];
+  total: number;
   search: string; onViewAll: () => void; onOpenPlugin: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (!featured.length) return null;
+  const visible = expanded ? featured : featured.slice(0, featuredPreviewSize);
   return (
     <section className="featured-section" aria-labelledby="featured-title">
       <div className="section-head">
-        <h2 id="featured-title" className="section-title">先装哪些插件</h2>
+        <h2 id="featured-title" className="section-title">精选插件 <span className="featured-count">{total} 款</span></h2>
         <div className="featured-actions">
           <Link href="/trending" className="featured-trending-link" data-kubai-trigger>
             <TrendingUp size={16} variant="color" color="var(--accent)" trigger="parent" aria-hidden="true" />
             <span>本周上升榜</span>
           </Link>
+          {featured.length > featuredPreviewSize && (
+            <Button variant="ghost" className="featured-toggle" aria-expanded={expanded}
+              aria-controls="featured-grid" onClick={() => setExpanded(value => !value)}>
+              {expanded ? "收起精选" : `展开其余 ${total - featuredPreviewSize} 款`}
+              <DisclosureChevron />
+            </Button>
+          )}
           <Button variant="link" className="section-link" onClick={onViewAll}>查看全部精选</Button>
         </div>
       </div>
-      <div className="feature-grid" data-count={featured.length}>
-        {featured.map((plugin) => {
+      <div id="featured-grid" className="feature-grid" data-count={visible.length}>
+        {visible.map((plugin) => {
           const recommendation = recommendations[plugin.id];
           return (
             <article className="feature-card" data-category={plugin.category} key={plugin.id}>

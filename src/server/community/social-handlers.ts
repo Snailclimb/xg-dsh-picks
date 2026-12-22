@@ -26,14 +26,17 @@ const cursorSchema = z.strictObject({ at: z.iso.datetime(), id: z.string().min(1
 export const getNotifications = route(async (request: Request) => {
   const viewer = await requireViewer(request);
   const params = new URL(request.url).searchParams;
-  const group = z.enum(["all", "updates", "community"]).parse(params.get("group") ?? "all");
+  const group = z.enum(["all", "updates", "community"]).parse(params.get("group") ?? "community");
   const raw = params.get("cursor");
   let cursor;
   if (raw) {
     try { if (raw.length > 800) throw new Error(); cursor = cursorSchema.parse(JSON.parse(Buffer.from(raw, "base64url").toString())); }
     catch { throw new CommunityError(400, "INVALID_CURSOR"); }
   }
-  return response(await notifications(viewer.id, cursor, undefined, group));
+  const page = await notifications(viewer.id, cursor);
+  // Older tabs still expect category counts and may request the retired updates feed.
+  const counts = { all: page.total, community: page.total, updates: 0 };
+  return response(group === "updates" ? { ...page, rows: [], nextCursor: null, counts } : { ...page, counts });
 });
 export const readNotifications = route(async (request: Request) => {
   const userId = await requireWriter(request);

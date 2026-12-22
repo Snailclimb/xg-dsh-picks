@@ -37,7 +37,7 @@ const tabIcons = { notifications: Bell, favorites: Bookmark, ratings: Star, comm
 const date = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 
 const guestHints: Record<AccountTab, string> = {
-  notifications: "登录后查看收藏插件的更新提醒、回复和系统消息。",
+  notifications: "登录后查看收藏插件的新评论，以及你收到的回复和赞。",
   favorites: "登录后查看和管理你收藏的插件与清单。",
   ratings: "登录后查看你对插件留下的评分记录。",
   comments: "登录后查看你参与过的插件讨论和回复。",

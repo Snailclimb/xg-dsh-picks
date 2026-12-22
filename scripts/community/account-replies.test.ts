@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { publicPlugins } from "../../src/data/public-catalog";
+import { readPublicCatalog } from "../../src/server/catalog/public-runtime";
+import { activity, importFavorites } from "../../src/server/community/account-store";
+import { readActivityCursor } from "../../src/server/community/validation";
 import { closeDatabase, database } from "../../src/server/community/db";
 import { comments, session } from "../../src/server/community/schema";
 import { moderateComment } from "../../src/server/community/store";
@@ -52,7 +55,7 @@ test("private session, bounded activity, concurrent import and accounts remain i
   assert.equal((await request(root + "/favorites/" + plugin, { person: b, method: "PUT", body: { saved: true }, expected: a.user.id })).status, 409);
   assert.equal((await request(root + "/favorites/" + plugin, { person: a, method: "PUT", body: { saved: true, userId: b.user.id } })).status, 400);
 
-  const ids = publicPlugins.slice(0, 23).map(({ id }) => id);
+  const ids = [...new Set([plugin, ...publicPlugins.map(({ id }) => id)])].slice(0, 23);
   const merge = () => request(root + "/favorites/import", { person: a, method: "POST", body: { ids: [...ids, plugin, "not-a-plugin"] } });
   const imports = await Promise.all([merge(), merge()]);
   for (const item of imports) {
@@ -62,10 +65,16 @@ test("private session, bounded activity, concurrent import and accounts remain i
   }
   assert.deepEqual((await request(root + "/session", { person: b })).json.favoriteIds, []);
   const first = await request(root + "/activity?tab=favorites", { person: a });
-  const last = await request(root + "/activity?tab=favorites&cursor=" + first.json.nextCursor, { person: a });
-  assert.equal(first.json.rows.length, 20);
-  assert.equal(last.json.rows.length, 3);
-  assert.equal(new Set([...first.json.rows, ...last.json.rows].map(row => row.pluginId)).size, 23);
+  assert.equal(first.json.rows.length, Math.min(ids.length, 20));
+  const rows = [...first.json.rows];
+  if (ids.length > 20) {
+    const last = await request(root + "/activity?tab=favorites&cursor=" + first.json.nextCursor, { person: a });
+    assert.equal(last.json.rows.length, ids.length - 20);
+    rows.push(...last.json.rows);
+  } else {
+    assert.equal(first.json.nextCursor, null);
+  }
+  assert.deepEqual(new Set(rows.map(row => row.pluginId)), new Set(ids));
   assert.equal((await request(root + "/favorites/" + plugin, { person: a, method: "PUT", body: { saved: false } })).json.favoriteIds.includes(plugin), false);
   assert.equal((await request(root + "/activity?tab=favorites&cursor=%3Cinvalid%3E", { person: a })).status, 400);
 
@@ -73,6 +82,20 @@ test("private session, bounded activity, concurrent import and accounts remain i
   await database().update(session).set({ expiresAt: new Date(0) }).where(eq(session.id, expired.session.id));
   const rejected = await fetch(origin + root + "/activity?tab=comments", { headers: { Cookie: expired.headers.get("cookie")! } });
   assert.equal(rejected.status, 401);
+});
+
+// Exercise both pages even when the checked-in public catalog has fewer than 21 plugins.
+test("favorites paginate without gaps across equal timestamps", async () => {
+  const ids = Array.from({ length: 23 }, (_, i) => "test-favorite-" + i);
+  const catalog = { ...await readPublicCatalog(), publicCommunityPluginIds: ids };
+  await importFavorites(a.user.id, ids, catalog);
+  const first = await activity(a.user.id, "favorites", undefined, catalog);
+  assert.equal(first.rows.length, 20);
+  assert.ok(first.nextCursor);
+  const last = await activity(a.user.id, "favorites", readActivityCursor(first.nextCursor, false), catalog);
+  assert.equal(last.rows.length, 3);
+  assert.equal(last.nextCursor, null);
+  assert.deepEqual(new Set([...first.rows, ...last.rows].map(row => row.pluginId)), new Set(ids));
 });
 
 function post(person: Person, body: string, replyToId?: string, key = randomUUID(), path = pluginPath) {

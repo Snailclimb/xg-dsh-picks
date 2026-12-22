@@ -300,7 +300,7 @@ function HomeContent({ plugins, groups, featured, renderedAt, search, filterQuer
             )}
           </section>
 
-          <FeaturedPlugins featured={featured} search={search} onOpenPlugin={openPlugin}
+          <FeaturedPlugins featured={featured} total={summary?.featuredCount ?? featured.length} search={search} onOpenPlugin={openPlugin}
             onViewAll={() => applyFilters({ ...initialFilters, sort: filters.sort, featured: true }, true)} />
           {directory}
 

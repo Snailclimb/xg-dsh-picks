@@ -4,7 +4,7 @@ import { before, after, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { publicPlugins } from "../../src/data/public-catalog";
 import { database, closeDatabase } from "../../src/server/community/db";
-import { comments, communityReads, favorites } from "../../src/server/community/schema";
+import { comments, communityReads, favorites, pluginUpdates, updateDeliveries } from "../../src/server/community/schema";
 import { notifications } from "../../src/server/community/notifications";
 import { engagementGet, engagementPut, getNotifications, readNotifications, recordRead } from "../../src/server/community/social-handlers";
 import { assertTestEnvironment, testSessions, makeTestUser } from "./test-sessions";
@@ -56,34 +56,51 @@ test("likes are idempotent, private, reversible; hidden comments retract notific
   assert.equal((await notifications(a.user.id)).rows.length, 0);
 });
 
-test("favorites receive only newer public versions; replies and pagination preserve isolation", async () => {
-  const published = new Date(plugin.metrics.npm.version!.publishedAt!);
-  await database().insert(favorites).values({ userId: a.user.id, pluginId: plugin.id, createdAt: new Date(published.getTime() - 1000) });
-  assert.ok((await notifications(a.user.id)).rows.some(row => row.kind === "version"));
-  await database().update(favorites).set({ createdAt: new Date() }).where(eq(favorites.userId, a.user.id));
-  assert.ok((await notifications(a.user.id)).rows.some(row => row.kind === "version"), "previously delivered version remains in history");
+test("historical plugin deliveries never appear in the inbox or accept read receipts", async () => {
+  const id = "version:" + randomUUID();
+  await database().insert(pluginUpdates).values({ id, pluginId: plugin.id, kind: "version", title: "旧版本", body: "历史更新" });
+  try {
+    await database().insert(updateDeliveries).values({ userId: a.user.id, updateId: id });
+    for (const query of ["", "?group=updates", "?group=all", "?group=community"]) {
+      const response = await getNotifications(new Request(origin + "/api/account/notifications" + query, { headers: req(a).headers }));
+      assert.equal(response.status, 200);
+      const inbox = await response.json();
+      assert.deepEqual(inbox.rows, []);
+      assert.equal(inbox.unread, 0);
+      assert.deepEqual(inbox.counts, { all: 0, updates: 0, community: 0 });
+    }
+    assert.deepEqual((await (await readNotifications(req(a, { ids: [id] }))).json()).readIds, []);
+  } finally {
+    await database().delete(pluginUpdates).where(eq(pluginUpdates.id, id));
+  }
+});
+
+test("favorite comments and replies paginate together and preserve isolation", async () => {
+  await database().insert(favorites).values({ userId: a.user.id, pluginId: plugin.id });
   const at = new Date(Date.now() + 1000);
   await database().insert(comments).values(Array.from({ length: 25 }, () => ({
     userId: b.user.id, pluginId: plugin.id, body: "收到的回复", status: "visible" as const, rootId: root, replyToId: root,
     submissionKey: randomUUID(), submissionHash: "test", createdAt: at,
   })));
+  const [comment] = await database().insert(comments).values({
+    userId: b.user.id, pluginId: plugin.id, body: "收藏后的新评论", status: "visible",
+    submissionKey: randomUUID(), submissionHash: "test", createdAt: new Date(at.getTime() + 1000),
+  }).returning();
   const first = await notifications(a.user.id);
-  assert.deepEqual(first.counts, { all: 26, updates: 1, community: 25 });
-  const updates = await notifications(a.user.id, undefined, undefined, "updates");
-  assert.deepEqual(updates.rows.map(row => row.kind), ["version"]);
-  assert.equal(updates.rows[0].href, null);
-  assert.match(updates.rows[0].sourceUrl ?? "", /^https:\/\/www\.npmjs\.com\/package\//);
-  assert.deepEqual(updates.counts, first.counts);
-  assert.equal(updates.nextCursor, null);
-  const community = await notifications(a.user.id, undefined, undefined, "community");
-  const tail = await notifications(a.user.id, JSON.parse(Buffer.from(community.nextCursor!, "base64url").toString()), undefined, "community");
-  assert.equal(tail.rows.length, 5);
-  assert.ok([...community.rows, ...tail.rows].every(row => row.kind === "reply"));
-  assert.equal(first.rows.length, 20); assert.equal(first.unread, 26);
+  assert.equal(first.rows.length, 20);
+  assert.equal(first.unread, 26);
+  assert.equal(first.rows[0].kind, "comment");
+  assert.ok(first.rows[0].href.includes("discussion=" + comment.id));
   const second = await notifications(a.user.id, JSON.parse(Buffer.from(first.nextCursor!, "base64url").toString()));
-  assert.equal(second.rows.length, 6); assert.equal(second.nextCursor, null);
-  assert.equal(new Set([...first.rows, ...second.rows].map(row => row.id)).size, 26);
-  assert.ok(first.rows.every(row => row.kind === "reply" && row.href?.includes("discussion=")));
+  assert.equal(second.rows.length, 6);
+  assert.equal(second.nextCursor, null);
+  const all = [...first.rows, ...second.rows];
+  assert.equal(new Set(all.map(row => row.id)).size, 26);
+  assert.ok(all.slice(1).every(row => row.kind === "reply" && row.href.includes("discussion=")));
+  const legacy = await (await getNotifications(new Request(origin + "/api/account/notifications?group=updates", { headers: req(a).headers }))).json();
+  assert.deepEqual(legacy.rows, []);
+  assert.equal(legacy.nextCursor, null);
+  assert.deepEqual(legacy.counts, { all: 26, updates: 0, community: 26 });
   assert.equal((await notifications(b.user.id)).rows.length, 0);
   assert.equal((await getNotifications(req())).status, 401);
   assert.equal((await getNotifications(req(a, undefined, b.user.id))).status, 409);

@@ -3,7 +3,7 @@ import { selectPresentation } from "./presentation";
 import { directoryPlugin } from "../../lib/directory-card";
 import { directoryUnits, groupDirectory, loadedDirectory } from "../../lib/directory";
 import { filterDirectory, readFilters } from "../../lib/filters";
-import { countCategories, featuredCards, type HomeDirectory, type HomePreview } from "../../lib/home-directory";
+import { countCategories, featuredCards, featuredPreviewSize, type HomeDirectory, type HomePreview } from "../../lib/home-directory";
 import { publicRepositoryMetrics, withRepositoryMetrics } from "./public-repository-metrics";
 import { publicNpmObservations, withObservedNpm } from "./weekly-downloads";
 import { readPublicCatalog } from "./public-runtime";
@@ -46,11 +46,12 @@ export function homePreview({ plugins, groups, presentation }: HomeDirectory, se
   const units = directoryUnits(results, groupDirectory(filters) ? groups : []);
   const { visible } = loadedDirectory(units, 1);
   const cards = visible.flatMap(unit => unit.type === "group" ? unit.plugins : [unit.plugin]);
-  const featured = featuredCards(plugins);
+  const allFeatured = featuredCards(plugins);
+  const featured = allFeatured.slice(0, featuredPreviewSize);
   const totals = Object.fromEntries(taskCounts);
   return {
     plugins: cards, featured, groups: visible.flatMap(unit => unit.type === "group" ? [unit.group] : []),
-    summary: { total: plugins.length, matches: results.length, units: units.length, taskCounts: totals,
+    summary: { total: plugins.length, featuredCount: allFeatured.length, matches: results.length, units: units.length, taskCounts: totals,
       categoryCounts: categoryCounts === taskCounts ? totals : Object.fromEntries(categoryCounts), suggestedQuery },
     presentation: selectPresentation(presentation, [...cards, ...featured]),
   };

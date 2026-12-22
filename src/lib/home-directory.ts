@@ -5,8 +5,10 @@ import type { IconManifest } from "../data/plugin-icon-shared";
 export type FeaturedCard = Pick<DirectoryPlugin, "id" | "name" | "category" | "categoryLabel" | "author" | "repositoryUrl" |
   "shortDescription" | "summary" | "subpath"> & { stars?: number };
 
+export const featuredPreviewSize = 6;
+
 export function featuredCards(plugins: readonly DirectoryPlugin[]): FeaturedCard[] {
-  return plugins.filter(plugin => plugin.featured).slice(0, 8).map(plugin => ({
+  return plugins.filter(plugin => plugin.featured).map(plugin => ({
     id: plugin.id, name: plugin.name, category: plugin.category, categoryLabel: plugin.categoryLabel,
     author: plugin.author, repositoryUrl: plugin.repositoryUrl, shortDescription: plugin.shortDescription,
     summary: plugin.shortDescription ? "" : plugin.summary, subpath: plugin.subpath, stars: plugin.metrics.github?.stars,
@@ -34,6 +36,7 @@ export type HomePreview = HomeDirectory & {
   featured: FeaturedCard[];
   summary: {
     total: number;
+    featuredCount: number;
     units: number;
     matches: number;
     taskCounts: Record<string, number>;

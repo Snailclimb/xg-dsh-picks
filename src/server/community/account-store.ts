@@ -4,7 +4,6 @@ import { readPublicCatalog } from "../catalog/public-runtime";
 import type { AccountTab, ActivityPage, ActivityRow } from "../../lib/community";
 import { database } from "./db";
 import { githubName } from "./github-profile";
-import { archivePublicVersions, deliverUpdates } from "./plugin-updates";
 import { comments, favorites, ratings, user } from "./schema";
 import { publicProfile, writeActivityCursor, type ActivityCursor } from "./validation";
 
@@ -21,18 +20,13 @@ export async function favoriteIds(userId: string, catalog?: Catalog) {
 }
 
 export async function setFavorite(userId: string, pluginId: string, saved: boolean, catalog?: Catalog) {
-  const current = catalog ?? await readPublicCatalog();
-  const { publicCommunityPluginIds: pluginIds, canonicalPluginId } = current;
+  const { publicCommunityPluginIds: pluginIds, canonicalPluginId } = catalog ?? await readPublicCatalog();
   pluginId = canonicalPluginId(pluginId);
   const db = database();
   if (saved) {
     await db.insert(favorites).values({ userId, pluginId }).onConflictDoNothing();
   } else {
-    await db.transaction(async tx => {
-      await archivePublicVersions(tx, current);
-      await deliverUpdates(tx, userId, current);
-      await tx.delete(favorites).where(and(eq(favorites.userId, userId), inArray(favorites.pluginId, pluginIds.filter(id => canonicalPluginId(id) === pluginId))));
-    });
+    await db.delete(favorites).where(and(eq(favorites.userId, userId), inArray(favorites.pluginId, pluginIds.filter(id => canonicalPluginId(id) === pluginId))));
   }
 }
 

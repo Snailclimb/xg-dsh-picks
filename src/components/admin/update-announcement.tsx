@@ -29,16 +29,16 @@ export function UpdateAnnouncement({ plugins }: { plugins: { id: string; name: s
   }
   function submit(event: FormEvent) { event.preventDefault(); setPreview(true); }
   return <section className="admin-card admin-mt">
-    <h2 className="admin-card-title">发布重大更新公告</h2>
-    <p className="admin-meta">发布后立即通知当前收藏者，并保留历史记录。请说明重要变化、影响和升级建议。</p>
-    {published ? <div role="status"><p>公告已发布，收藏者可在消息中心查看。</p><Button variant="outline" onClick={() => {
+    <h2 className="admin-card-title">记录重大更新公告</h2>
+    <p className="admin-meta">公告仅保存在后台历史更新中，不会发送给收藏者。请说明重要变化、影响和升级建议。</p>
+    {published ? <div role="status"><p>公告已保存到历史更新。</p><Button variant="outline" onClick={() => {
       setPublished(false); setPreview(false); setInput({ ...input, title: "", body: "", sourceUrl: "" }); attempt.current = null;
     }}>再写一条公告</Button></div> : preview ? <div>
       <p>{plugins.find(plugin => plugin.id === input.pluginId)?.name}</p><h3>{input.title}</h3>
       <Suspense fallback={<p role="status">正在加载预览…</p>}>
         <MarkdownBody body={input.body.trim()} className="update-body" />
         {input.sourceUrl && <p>{input.sourceUrl}</p>}
-        <div className="admin-inline-stats admin-mt"><Button disabled={busy} onClick={publish}>发布并提醒收藏者</Button>
+        <div className="admin-inline-stats admin-mt"><Button disabled={busy} onClick={publish}>保存公告</Button>
           <Button variant="outline" disabled={busy} onClick={() => setPreview(false)}>返回修改</Button></div>
       </Suspense>
     </div> : <form className="announcement-form" onSubmit={submit}>

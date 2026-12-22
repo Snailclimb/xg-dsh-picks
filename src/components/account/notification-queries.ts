@@ -1,15 +1,14 @@
 import { queryOptions, type QueryClient, type QueryFilters } from "@tanstack/react-query";
-import type { NotificationGroup, NotificationPage } from "@/lib/notifications";
+import type { NotificationPage } from "@/lib/notifications";
 import { communityRequest } from "../community/client";
 
 export const notificationKey = (userId: string) => ["private", userId, "notifications"] as const;
 
-export function notificationPage(userId: string, cursor: string | null, group: NotificationGroup = "all") {
+export function notificationPage(userId: string, cursor: string | null) {
   const params = new URLSearchParams();
   if (cursor) params.set("cursor", cursor);
-  if (group !== "all") params.set("group", group);
   return queryOptions({
-    queryKey: [...notificationKey(userId), group, cursor] as const,
+    queryKey: [...notificationKey(userId), cursor] as const,
     queryFn: ({ signal }) => communityRequest<NotificationPage>("/api/account/notifications" +
       (params.size ? "?" + params : ""), { signal, headers: { "X-Account-Id": userId } }),
     staleTime: 60_000,
@@ -18,11 +17,11 @@ export function notificationPage(userId: string, cursor: string | null, group: N
 }
 
 // Always follow the server's current cursors, including when a new reply shifts page boundaries.
-export function notificationCursors(client: QueryClient, userId: string, depth: number, cachedOnly = false, group: NotificationGroup = "all") {
+export function notificationCursors(client: QueryClient, userId: string, depth: number, cachedOnly = false) {
   const cursors: (string | null)[] = [null];
   while (cursors.length < depth) {
-    const page = client.getQueryData(notificationPage(userId, cursors.at(-1)!, group).queryKey);
-    if (!page?.nextCursor || (cachedOnly && !client.getQueryData(notificationPage(userId, page.nextCursor, group).queryKey))) break;
+    const page = client.getQueryData(notificationPage(userId, cursors.at(-1)!).queryKey);
+    if (!page?.nextCursor || (cachedOnly && !client.getQueryData(notificationPage(userId, page.nextCursor).queryKey))) break;
     cursors.push(page.nextCursor);
   }
   return cursors;

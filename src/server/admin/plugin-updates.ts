@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { pluginUpdates } from "../community/schema";
-import { deliverUpdates } from "../community/plugin-updates";
 import { adminDatabase } from "./db";
 import { assertSelfLive, lockRoleGuard } from "./guard";
 import { idempotent, requireIdempotencyKey } from "./idempotency";
@@ -30,7 +29,6 @@ export async function publishAnnouncement(body: unknown, identity: AdminIdentity
     return (await idempotent(tx, { actorId: identity.id, action: "plugin.announcement.publish", key }, input, async () => {
       const id = "announcement:" + randomUUID();
       await tx.insert(pluginUpdates).values({ id, pluginId, kind: "announcement", title: input.title, body: input.body, sourceUrl: input.sourceUrl || null });
-      await deliverUpdates(tx, undefined, catalog);
       await recordAudit({ actor: { type: actor.role === "admin" ? "admin" : "editor", id: actor.id, name: actor.username },
         action: "plugin.announcement.publish", targetType: "plugin_update", targetId: id, result: "success",
         detail: { pluginId, title: input.title },

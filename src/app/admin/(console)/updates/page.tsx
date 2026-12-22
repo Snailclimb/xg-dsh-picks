@@ -21,7 +21,7 @@ export default async function UpdatesPage({ searchParams }: { searchParams: Prom
   const history = await updateHistory(undefined, updateCursor(query.cursor), catalog);
   const sync = await database().select().from(updateSyncState).orderBy(desc(updateSyncState.nextAttemptAt)).limit(20);
   return <>
-    <AdminPageHead title="插件更新" subtitle="发布重大公告，查看已归档的版本更新与同步状态。" />
+    <AdminPageHead title="插件更新" subtitle="记录重大公告，查看已归档的版本更新与同步状态。" />
     <UpdateAnnouncement plugins={publicPlugins.map(({ id, name }) => ({ id, name }))} />
     <section className="admin-card admin-mt"><h2 className="admin-card-title">历史更新</h2>
       {history.rows.length ? <ol className="admin-timeline">

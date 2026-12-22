@@ -4,24 +4,8 @@ import { database } from "./db";
 import type { Plugin } from "../../data/catalog-types";
 import { pluginUpdates } from "./schema";
 
-type Writer = Pick<ReturnType<typeof database>, "insert" | "execute">;
+type Writer = Pick<ReturnType<typeof database>, "insert">;
 type Catalog = Awaited<ReturnType<typeof readPublicCatalog>>;
-const updateCatalog = ({ publicCommunityPluginIds, canonicalPluginId }: Catalog) => publicCommunityPluginIds.map(id => ({ id, canonical: canonicalPluginId(id) }));
-
-/** Durable delivery rows preserve already received updates even after unfavoriting. */
-export async function deliverUpdates(writer: Writer = database(), userId?: string, catalog?: Catalog) {
-  const mapping = JSON.stringify(updateCatalog(catalog ?? await readPublicCatalog()));
-  await writer.execute(sql`
-    insert into community_update_delivery (user_id, update_id)
-    select distinct f.user_id, u.id from community_favorite f
-    join jsonb_to_recordset(${mapping}::jsonb) as fp(id text, canonical text) on fp.id = f.plugin_id
-    join jsonb_to_recordset(${mapping}::jsonb) as up(id text, canonical text) on up.canonical = fp.canonical
-    join community_plugin_update u on u.plugin_id = up.id
-    where u.published_at > f.created_at and u.published_at <= now()
-      and ${userId ? sql`f.user_id = ${userId}::uuid` : sql`true`}
-    on conflict do nothing
-  `);
-}
 
 export async function archivePublicVersions(writer: Writer = database(), catalog?: Catalog) {
   const { publicCommunityPluginIds, publicPlugin } = catalog ?? await readPublicCatalog();
@@ -41,14 +25,6 @@ export async function archiveCatalogVersions(plugins: readonly Plugin[], writer:
   });
   if (!rows.length) return 0;
   return (await writer.insert(pluginUpdates).values(rows).onConflictDoNothing().returning({ id: pluginUpdates.id })).length;
-}
-
-export async function prepareUpdateInbox(userId?: string, catalog?: Catalog) {
-  const current = catalog ?? await readPublicCatalog();
-  await database().transaction(async tx => {
-    await archivePublicVersions(tx, current);
-    await deliverUpdates(tx, userId, current);
-  });
 }
 
 export async function updateHistory(pluginId: string | undefined, cursor?: { at: string; id: string }, catalog?: Catalog) {

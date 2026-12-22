@@ -5,7 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { readPublicCatalog } from "../catalog/public-runtime";
 import { communityPool, database } from "./db";
-import { archiveCatalogVersions, archivePublicVersions, deliverUpdates } from "./plugin-updates";
+import { archiveCatalogVersions, archivePublicVersions } from "./plugin-updates";
 import { pluginUpdates, updateSyncState } from "./schema";
 
 const releaseSchema = z.object({
@@ -112,7 +112,6 @@ export async function syncPluginUpdates(options: {
         }), tx);
       }
     }
-    await deliverUpdates(tx, undefined, current);
     return count;
   });
   const targets = new Map<string, string[]>();
@@ -183,7 +182,6 @@ export async function syncPluginUpdates(options: {
           if (collected.length) {
             added = (await tx.insert(pluginUpdates).values(collected).onConflictDoNothing().returning({ id: pluginUpdates.id })).length;
           }
-          await deliverUpdates(tx, undefined, current);
           if (rateLimitUntil) {
             await persistCooldown(tx, repository, page, rateLimitUntil);
             result.deferred = true;

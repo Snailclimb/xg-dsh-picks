@@ -4,9 +4,9 @@ import { after, before, test } from "node:test";
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { publicPlugins } from "../../src/data/public-catalog";
 import { database, closeDatabase } from "../../src/server/community/db";
-import { favorites, notificationReads, pluginUpdates, updateSyncState, updateDeliveries } from "../../src/server/community/schema";
+import { favorites, pluginUpdates, updateSyncState, updateDeliveries } from "../../src/server/community/schema";
 import { notifications } from "../../src/server/community/notifications";
-import { archivePublicVersions, deliverUpdates, updateHistory } from "../../src/server/community/plugin-updates";
+import { archivePublicVersions, updateHistory } from "../../src/server/community/plugin-updates";
 import { setFavorite } from "../../src/server/community/account-store";
 import { githubRepository, releaseUpdates, syncPluginUpdates } from "../../src/server/community/update-sync";
 import { publishAnnouncement } from "../../src/server/admin/plugin-updates";
@@ -31,6 +31,12 @@ const release = (id: number, overrides: object = {}) => ({ id, tag_name: `v${id}
 async function archivedUpdate(id: string) {
   const [row] = await database().select().from(pluginUpdates).where(eq(pluginUpdates.id, id));
   return row;
+}
+
+async function assertNoDeliveries() {
+  const users = [a.user.id, b.user.id];
+  const deliveries = await database().select().from(updateDeliveries).where(inArray(updateDeliveries.userId, users));
+  assert.deepEqual(deliveries, []);
 }
 
 before(async () => {
@@ -77,20 +83,21 @@ test("GitHub history paginates, resumes, remains immutable and does not redelive
   const second = await syncPluginUpdates({ fetch: transport, repositories: [repository], force: true, requestBudget: 2 });
   assert.equal(second.failed, 0); assert.deepEqual(seen, [1, 2]);
   const firstId = `github:${plugin.id}:90000001`;
-  await database().insert(notificationReads).values({ userId: a.user.id, eventId: firstId });
   const duplicate = await syncPluginUpdates({ fetch: async url => Response.json(String(url).includes("/releases?") ? [release(90000001, { body: "上游被改写" })] : { private: false }), repositories: [repository], force: true });
   assert.equal(duplicate.inserted, 0);
   assert.equal((await archivedUpdate(firstId))?.body, release(90000001).body);
-  assert.equal((await notifications(b.user.id)).rows.filter(row => row.kind === "github_release").length, 0, "收藏前的历史不补发");
+  await assertNoDeliveries();
   const ids: string[] = []; let cursor: { at: string; id: string } | undefined;
   do {
-    const page = await notifications(a.user.id, cursor);
-    ids.push(...page.rows.filter(row => row.kind === "github_release").map(row => row.id));
+    const page = await updateHistory(plugin.id, cursor);
+    ids.push(...page.rows.filter(row => row.kind === "github_release" && row.pluginId === plugin.id).map(row => row.id));
     cursor = page.nextCursor ? JSON.parse(Buffer.from(page.nextCursor, "base64url").toString()) : undefined;
   } while (cursor);
+  const inbox = await notifications(a.user.id);
+  assert.deepEqual(inbox.rows, []);
+  assert.equal(inbox.unread, 0);
   assert.equal(new Set(ids).size, 101);
   assert.equal(ids.length, 101);
-  assert.equal((await notifications(a.user.id, undefined, [firstId])).rows[0].read, true);
   const history = await updateHistory(plugin.id);
   assert.equal(history.rows.length, 25); assert.ok(history.nextCursor);
 });
@@ -153,7 +160,7 @@ test("GitHub sync locks per repository without holding a transaction open over n
   assert.equal(nextRun.repositories, 1, "advisory lock must be released cleanly after completion");
 });
 
-test("npm versions are archived independently and keep prior read state", async () => {
+test("npm versions are archived without notifying collectors", async () => {
   const original = plugin.metrics.npm.version;
   try {
     for (const version of ["history-a-" + stamp, "history-b-" + stamp]) {
@@ -161,14 +168,14 @@ test("npm versions are archived independently and keep prior read state", async 
       addedIds.push(`version:${plugin.id}:${version}`);
       await archivePublicVersions();
     }
-    await deliverUpdates();
-    const received = (await notifications(a.user.id, undefined, addedIds)).rows;
-    assert.equal(received.length, 2);
-    assert.ok(received.every(row => row.href === null && row.sourceUrl?.startsWith("https://www.npmjs.com/package/")));
+    const archived = await database().select().from(pluginUpdates).where(inArray(pluginUpdates.id, addedIds));
+    assert.equal(archived.length, 2);
+    assert.ok(archived.every(row => row.sourceUrl?.startsWith("https://www.npmjs.com/package/")));
+    await assertNoDeliveries();
   } finally { plugin.metrics.npm.version = original; }
 });
 
-test("announcements are atomic, audited, idempotent and retain delivered history after unfavoriting", async () => {
+test("announcements remain audited and idempotent without deliveries on save or unfavorite", async () => {
   const input = { pluginId: plugin.id, title: "重大功能更新", body: "新增批量导入功能，请升级后重新检查配置。", sourceUrl: "https://example.com/notes" };
   const key = randomUUID();
   const first = await publishAnnouncement(input, staff, key); addedIds.push(first.id);
@@ -178,12 +185,12 @@ test("announcements are atomic, audited, idempotent and retain delivered history
   await assert.rejects(publishAnnouncement({ ...input, title: "不同标题" }, staff, key), /IDEMPOTENCY_CONFLICT/);
   await assert.rejects(publishAnnouncement({ ...input, pluginId: "not-public" }, staff, randomUUID()), /PLUGIN_NOT_PUBLISHED/);
   await assert.rejects(publishAnnouncement({ ...input, sourceUrl: "javascript:alert(1)" }, staff, randomUUID()));
-  assert.equal((await notifications(a.user.id, undefined, [first.id])).rows.length, 1);
+  assert.equal((await archivedUpdate(first.id)).body, input.body);
+  await assertNoDeliveries();
   await setFavorite(a.user.id, plugin.id, false);
-  assert.equal((await notifications(a.user.id, undefined, [first.id])).rows.length, 1);
   const next = await publishAnnouncement({ ...input, title: "后续升级说明" }, staff, randomUUID()); addedIds.push(next.id);
-  assert.equal((await notifications(a.user.id, undefined, [next.id])).rows.length, 0);
-  assert.equal((await notifications(b.user.id, undefined, [next.id])).rows.length, 1);
+  await assertNoDeliveries();
+  assert.equal((await notifications(b.user.id)).unread, 0);
   await database().update(adminUser).set({ status: "disabled" }).where(eq(adminUser.id, staff.id));
   await assert.rejects(publishAnnouncement(input, staff, randomUUID()), /AUTH_REQUIRED/);
 });
