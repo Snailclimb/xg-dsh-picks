@@ -558,6 +558,27 @@ test("the Shanghai 03:00 run collects yesterday evening's successes and reuses t
   assert.equal(second.total, 0);
 });
 
+test("approved npm metadata without a bundle requires an exact published location and cannot pass admission", async () => {
+  const root = example.mapping.repositoryUrl;
+  const read = async () => assert.fail("no fallback proof for non-bundles");
+  for (const directory of ["", "packages/subagent"]) {
+    const mapping = { ...example.mapping, subpath: directory };
+    const full = registry(undefined, { url: root, directory });
+    const latest = { ...full.versions["2.0.0"], dsh: undefined };
+    const metadata = { ...full, versions: { "2.0.0": latest } };
+    const expected = { name: latest.name, repositoryUrls: [root], directory };
+    assert.equal((await parseCollectedNpm(metadata, false, mapping, [root], read)).version, latest.version);
+    assert.equal((await parseCollectedNpm(latest, true, mapping, [root], read)).directory, directory);
+    assert.throws(() => parseNpmLatest(latest, expected), { code: "NPM_MAPPING_CONFLICT" });
+    assert.throws(() => parseNpm(metadata, expected), { code: "NPM_MAPPING_CONFLICT" });
+    for (const change of [{ name: "other" }, { repository: undefined }, { repository: { url: root, directory: "wrong" } }, { dsh: {} }]) {
+      await assert.rejects(parseCollectedNpm({ ...latest, ...change }, true, mapping, [root], read), { code: "NPM_MAPPING_CONFLICT" });
+    }
+    await assert.rejects(parseCollectedNpm({ ...latest, repository: "https://github.com/other/unrelated" },
+      true, mapping, [root], async () => ({ id: 999 })), { code: "NPM_MAPPING_CONFLICT" });
+  }
+});
+
 test("approved packages verify repository aliases, missing metadata and tracked nested manifests", async () => {
   const pkg = registry().versions["2.0.0"];
   const root = example.mapping.repositoryUrl;

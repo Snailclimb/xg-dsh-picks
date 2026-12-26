@@ -119,7 +119,7 @@ const npmVersion = z.object({
   name: npmName, version: text, repository: z.unknown().optional(), license: z.string().optional(),
   gitHead: z.unknown().optional(),
   dependencies: z.record(npmName, text).optional(),
-  dsh: z.object({ bundle: z.object({ patch: patchPaths }) }),
+  dsh: z.object({ bundle: z.object({ patch: patchPaths }) }).optional(),
 });
 
 type ExpectedNpm = { name: string; repositoryUrls: string[]; directory: string };
@@ -157,7 +157,7 @@ function strictPackage(data: unknown, latest: boolean, expected: ExpectedNpm) {
   const release = npmRelease(data, latest);
   const pkg = checkedPackage(release, expected.name);
   const location = parseNpmRepository(pkg.repository);
-  if (!location || location.directory !== expected.directory ||
+  if (!pkg.dsh || !location || location.directory !== expected.directory ||
       !expected.repositoryUrls.some(url => url.toLowerCase() === location.repositoryUrl.toLowerCase())) {
     throw new SourceError("NPM_MAPPING_CONFLICT");
   }
@@ -188,6 +188,10 @@ export async function parseCollectedNpm(data: unknown, latest: boolean, mapping:
   const directory = declared?.directory || mapping.subpath;
   const location = { repositoryUrl: mapping.repositoryUrl, directory };
   if (declared && declared.directory === mapping.subpath) return packageValue(release, pkg, location);
+
+  // Confirmed CLI packages and official channels may lack a bundle on latest.
+  // Only an exact registry location above proves their identity. Admission stays strict.
+  if (!pkg.dsh) throw new SourceError("NPM_MAPPING_CONFLICT");
 
   // An explicitly different directory must itself be an approved package.json path.
   const path = [directory, "package.json"].filter(Boolean).join("/");
