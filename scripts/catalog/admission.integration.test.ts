@@ -324,3 +324,43 @@ test("a foreign namesake on npm cannot supply the install command, aliases or me
   await assert.rejects(prepareAdmission(source, ["office"], fixture(command), async () =>
     ({ ...await copy(), command: "dsh plugin add " + name })), /安装命令/);
 });
+
+test("verified panel and profile instructions reach the published fields only for the checked npm unit", async () => {
+  const source = { repositoryUrl: "https://github.com/author/valid", subpath: "", npmPackage: "@author/panel" };
+  const panel = "在官方插件安装界面中输入 **`@author/panel@1.2.3`** 进行安装并启用。";
+  const profile = "dsh plugin --profile <你的profile> add @author/panel";
+  function fixture(instruction: string, version = "1.2.3", directory = "") {
+    const http = sourceHttp();
+    const json = http.json.bind(http);
+    const manifest = { name: source.npmPackage, version: "1.2.3", dsh: { bundle: { patch: "./panel.yml" } } };
+    http.json = async url => {
+      const base = await json(new URL(source.repositoryUrl.replace("github.com/", "api.github.com/repos/")));
+      if (url.hostname === "registry.npmjs.org") return { ...base, data: { ...manifest, version,
+        repository: { url: source.repositoryUrl, directory } } };
+      if (url.pathname.endsWith("/readme") || url.pathname.endsWith("/package.json")) {
+        assert.equal(url.searchParams.get("ref"), sha);
+        const guide = url.pathname.endsWith("/readme");
+        const text = guide ? readme("valid").replace("dsh plugin add github:author/valid", instruction) : JSON.stringify(manifest);
+        return { ...base, data: { type: "file", path: guide ? "README.md" : "package.json",
+          encoding: "base64", content: Buffer.from(text).toString("base64") } };
+      }
+      return json(url);
+    };
+    return http;
+  }
+  const copy = async () => ({ ...await writeCopy({ repository: "author/valid" }), command: "" });
+  for (const [guide, expected] of [[panel, "@author/panel@1.2.3"], [profile, profile]]) {
+    const { item } = await prepareAdmission(source, ["office"], fixture(guide), async material => {
+      assert.equal(material.verifiedInstall?.command, expected);
+      return copy();
+    });
+    assert.equal(item.fields.install?.command, expected);
+    assert.equal(item.fields.sourceDocUrl, source.repositoryUrl + "/blob/" + sha + "/README.md");
+    assert.equal(item.mapping.npm.name, source.npmPackage);
+  }
+  await assert.rejects(prepareAdmission(source, ["office"], fixture(panel, "1.2.4"), copy, undefined,
+    async () => ({ decision: "documented", paths: [], path: "README.md", quote: panel, reason: "安装说明" })), /安装方式待核实/);
+  await assert.rejects(prepareAdmission(source, ["office"], fixture(panel, "1.2.3", "other"), copy), /NPM_MAPPING_CONFLICT/);
+  await assert.rejects(prepareAdmission(source, ["office"], fixture(panel), async () =>
+    ({ ...await copy(), command: "dsh plugin add @other/panel" })), /安装命令/);
+});

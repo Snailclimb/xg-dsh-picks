@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { providerCliInstall, resolveExtensionInstall } from "./admission-install";
+import { documentedNpmInstall, providerCliInstall, resolveExtensionInstall } from "./admission-install";
 
 const material = (readme: string, files: Record<string, string>, subpath = "") => ({
   readme, subpath, canonical: "author/tools", manifest: null as unknown,
@@ -126,4 +126,47 @@ test("installer distinguishes a helper exit, here-string and isolated subshell f
   ].join("\n");
   assert.equal((await installer(script))?.command, "./install.sh");
   assert.equal(await installer("example() {\n" + panelAdd + "\n}"), null);
+});
+
+test("panel instructions bind the input or search action to the verified npm target", () => {
+  const pkg = { name: "dsh-panel", version: "1.2.3" };
+  for (const [guide, expected] of [
+    ["在 **插件 → 添加插件** 输入 `dsh-panel@1.2.3`。", "dsh-panel@1.2.3"],
+    ["打开「设置 → 插件 → 添加插件」，输入 `dsh-panel`。", "dsh-panel"],
+    ["在官方插件安装界面中输入 **`dsh-panel`** 进行安装并启用。", "dsh-panel"],
+    ["在 Desktop 打开 **插件 → 添加插件**，选择 npm 官方源或 npmmirror，填写并安装：\n\n```text\ndsh-panel@1.2.3\n```", "dsh-panel@1.2.3"],
+    ["桌面版也可以在插件页搜 `dsh-panel` 安装。", "dsh-panel"],
+  ]) {
+    const result = documentedNpmInstall(guide, pkg);
+    assert.equal(result?.command, expected);
+    assert.match(result!.environment, /无需在终端执行/);
+  }
+  for (const guide of [
+    "插件 → 添加插件 输入 `dsh-panel-extra`。另见 `dsh-panel`",
+    "插件 → 添加插件 输入 `dsh-panel@1.2.4`",
+    "插件 → 添加插件 输入 `dsh-panel && echo hi`",
+    "插件 → 添加插件 输入 `other`\n\n依赖 `dsh-panel`",
+    "插件 → 添加插件 不要输入 `dsh-panel`",
+    "插件页搜 `dsh-panel` 查看评分",
+    "请勿在插件页搜 `dsh-panel` 安装",
+    "插件 → 添加插件，填写并安装：\n```text\ndsh-panel\nother\n```",
+  ]) assert.equal(documentedNpmInstall(guide, pkg), null, guide);
+  assert.equal(documentedNpmInstall("插件 → 添加插件 输入 `dsh-panel`", null), null);
+});
+
+test("profile placeholders preserve the author's command and require a matching scoped package", () => {
+  const pkg = { name: "@author/panel", version: "1.0.0" };
+  for (const marker of ["<你的profile>", "<名字>", "<配置名>", "<profile>"]) {
+    const command = "dsh plugin --profile " + marker + " add @author/panel";
+    const result = documentedNpmInstall(command, pkg);
+    assert.equal(result?.command, command);
+    assert.ok(result?.environment.includes(marker));
+  }
+  for (const command of [
+    "dsh plugin --profile <你的profile> add panel",
+    "dsh plugin --profile <名字> add @other/panel",
+    "dsh plugin --profile <名字> add @author/panel; echo hi",
+    "dsh plugin --profile <$(whoami)> add @author/panel",
+    "dsh plugin --profile <名字> add @author/panel@1.0.1",
+  ]) assert.equal(documentedNpmInstall(command, pkg), null);
 });

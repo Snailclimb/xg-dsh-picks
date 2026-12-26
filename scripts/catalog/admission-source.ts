@@ -8,7 +8,7 @@ import { HttpClient, SourceError } from "../data/http";
 import { configSchema, editorialRecord, npmName, relativePath, repoSlug } from "../data/schema";
 import { githubUrl, npmUrl, parseHead, parseNpmLatest, parseNpmRepository, parseRepository } from "../data/sources";
 import { prepareCopy } from "./admission-author";
-import { providerCliInstall, resolveExtensionInstall, type ExtensionInstall } from "./admission-install";
+import { documentedNpmInstall, providerCliInstall, resolveExtensionInstall, type ExtensionInstall } from "./admission-install";
 import { checkInstallGuides, reviewInstall } from "./admission-install-review";
 import { packageIcon } from "./admission-icon";
 import { authorImage, imageCandidates, readmeLogo } from "./admission-images";
@@ -116,6 +116,7 @@ export async function prepareAdmission(source: ListedSource, categories: string[
   } };
   let provider: ExtensionInstall | null = null;
   let verifiedNpm: string | null = null;
+  let verifiedVersion: string | undefined;
   let unrelatedNpm: string | null = null;
   let nonBundlePackage = false;
   if (pkgName.success) {
@@ -140,6 +141,7 @@ export async function prepareAdmission(source: ListedSource, categories: string[
         const checked = parseNpmLatest(latest, { name: pkgName.data, directory: subpath, repositoryUrls });
         if (!manifest?.dsh?.bundle?.patch) throw new Error("作者当前 package.json 缺少 npm 声明的 DSH 安装入口");
         verifiedNpm = checked.name;
+        if (checked.version === manifest.version) verifiedVersion = checked.version;
       }
     }
   }
@@ -150,7 +152,8 @@ export async function prepareAdmission(source: ListedSource, categories: string[
       { state: "unknown", name: null, note: unrelatedNpm ? "已排除异仓同名 npm 包：" + unrelatedNpm : "按作者仓库安装，未核实 npm 映射", checkedAt: date } };
   if (verifiedNpm && verifiedNpm !== source.npmPackage) await precheck?.({ id, mapping, names: [verifiedNpm] });
   const blob = (path: string) => repo.canonicalRepositoryUrl + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
-  const extension = provider ?? await resolveExtensionInstall(installMaterial);
+  const npmTarget = verifiedNpm ? { name: verifiedNpm, version: verifiedVersion } : null;
+  let extension = provider ?? await resolveExtensionInstall(installMaterial);
   const commandLines = (text: string) => text.split(/\r?\n/).map(line => line.trim().replace(/^\$\s+/, "").replace(/^`|`$/g, ""));
   const commandTarget = (command: string) => /^dsh\s+plugin\s+(?:--profile\s+[\w-]+\s+)?add\s+(\S+)(?:\s+--profile\s+[\w-]+)?$/.exec(command)?.[1]
     ?.replace(/^(['"])([^'"]+)\1$/, "$2");
@@ -164,6 +167,7 @@ export async function prepareAdmission(source: ListedSource, categories: string[
   }
   let installDoc = extension?.document ?? doc;
   let documentedCommand = commandLines(installDoc?.text ?? "").find(matchesUnit);
+  if (!extension && !documentedCommand) extension = documentedNpmInstall(installDoc?.text ?? "", npmTarget);
   if (!extension && !documentedCommand) {
     if (unrelatedNpm) throw new SourceError("NPM_MAPPING_CONFLICT");
     const treeUrl = githubUrl(...root, "git", "trees", sha);
@@ -185,7 +189,8 @@ export async function prepareAdmission(source: ListedSource, categories: string[
       paths, documents, homepage.success ? homepage.data.homepage : null, installMaterial.read, blob, review);
     installDoc = checked.doc;
     documentedCommand = commandLines(checked.quote).find(matchesUnit);
-    if (!documentedCommand) throw new Error("作者提供了独立安装说明，安装方式待核实：" + blob(installDoc.path));
+    if (!documentedCommand) extension = documentedNpmInstall(checked.quote, npmTarget);
+    if (!extension && !documentedCommand) throw new Error("作者提供了独立安装说明，安装方式待核实：" + blob(installDoc.path));
   }
   if (source.npmPackage && !verifiedNpm && !provider) throw new Error("无法核实指定 npm 包的 DSH 安装映射");
   if (!installDoc) throw new Error("独立安装说明待核实");

@@ -189,3 +189,37 @@ export async function providerCliInstall(material: Material, published: unknown)
   return { command: setup + "\n" + command, environment: "在目标项目目录运行。第一行安装作者 CLI，第二行为当前工作区部署 DeepSeek Harness 适配。",
     files: [entry, path], document: { path, text: guide } };
 }
+
+// Fallback for a verified registry mapping. Keep the action and its argument
+// adjacent so a package mentioned elsewhere cannot become installation evidence.
+export function documentedNpmInstall(text: string, pkg: { name: string; version?: string } | null): ExtensionInstall | null {
+  if (!pkg) return null;
+  const matches = (target: string) => target === pkg.name ||
+    (!!pkg.version && /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(pkg.version) && target === pkg.name + "@" + pkg.version);
+  const lines = text.split(/\r?\n/).map(line => line.trim());
+  let profile: ExtensionInstall | null = null;
+  for (const [index, line] of lines.entries()) {
+    const command = line.replace(/^\$ /, "").replace(/^`([^`]+)`$/, "$1");
+    const cli = /^dsh plugin --profile (<(?:你的)?(?:profile|名字|配置名|配置名称|配置文件名|name)>) add (\S+)$/i.exec(command);
+    if (!profile && cli && matches(cli[2])) {
+      profile = { command, environment: "运行前将 " + cli[1] + " 替换为实际的 DSH profile 名称，不要保留尖括号。", files: [] };
+    }
+
+    const panel = line.replace(/\*\*/g, "");
+    if (/不要|切勿|禁止|无需|请勿|不建议|不支持/.test(panel)) continue;
+    const search = /插件页搜(?:索)?\s*`([^`]+)`\s*(?:并)?安装/.exec(panel);
+    const input = /(?:插件\s*→\s*添加插件[」】]?|官方插件安装界面中?)\s*[，,]?\s*(?:选择 npm [^，。；`]{1,32}，)?(?:输入|填写(?:并安装)?)\s*[:：]?\s*(.*)$/.exec(panel);
+    if (!search && !input) continue;
+    let target = search?.[1] ?? /^`([^`]+)`/.exec(input?.[1] ?? "")?.[1];
+    if (!target && input?.[1] === "") {
+      const fence = index + (lines[index + 1] === "" ? 2 : 1);
+      if (/^```(?:text|plaintext)?$/.test(lines[fence]) && lines[fence + 2] === "```")
+        target = lines[fence + 1];
+    }
+    if (target && matches(target)) {
+      const action = search ? "在 DSH 插件页搜索下方包名并安装" : "在 DSH 的「添加插件」面板输入下方内容并安装";
+      return { command: target, environment: action + "，无需在终端执行。", files: [] };
+    }
+  }
+  return profile;
+}
