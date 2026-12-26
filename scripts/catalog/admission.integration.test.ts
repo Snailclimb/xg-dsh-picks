@@ -284,3 +284,43 @@ test("renamed npm sources must resolve to the same repository ID and package dir
   await assert.rejects(prepareAdmission(source, ["office"], fixture(102), copy), /NPM_MAPPING_CONFLICT/);
   await assert.rejects(prepareAdmission(source, ["office"], fixture(101, "other"), copy), /NPM_MAPPING_CONFLICT/);
 });
+
+test("a foreign namesake on npm cannot supply the install command, aliases or metrics for a GitHub checkout", async () => {
+  const source = { repositoryUrl: "https://github.com/author/tools", subpath: "" };
+  const name = "local-tools";
+  const command = "./scripts/install.sh";
+  const fixture = (guide: string, directory = "") => new HttpClient(configSchema.parse(config), undefined, async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "registry.npmjs.org") return Response.json({ name, version: "1.0.0",
+      repository: { url: "https://github.com/other/tools", directory } });
+    if (url.pathname.endsWith("/commits/main")) return Response.json({ sha });
+    if (url.pathname.endsWith("/tools")) {
+      const owner = url.pathname.split("/")[2];
+      return Response.json({ id: owner === "author" ? 101 : 102, private: false, html_url: "https://github.com/" + owner + "/tools",
+        owner: { login: owner }, default_branch: "main", stargazers_count: 120, archived: false, pushed_at: null });
+    }
+    assert.equal(url.searchParams.get("ref"), sha);
+    const path = url.pathname.endsWith("/readme") ? "README.md" : url.pathname.split("/contents/")[1];
+    const files: Record<string, string> = {
+      "README.md": readme("tools").replace("dsh plugin add github:author/tools", "DeepSeek Harness\n" + guide),
+      "package.json": JSON.stringify({ name, private: true }),
+      "scripts/install.sh": 'UNIT="$ROOT/packages/unit"\ndsh plugin add -w "unit@link:$UNIT"',
+      "packages/unit/package.json": JSON.stringify({ name: "unit", dsh: { bundle: { patch: "unit.yml" } } }),
+      "packages/unit/unit.yml": "- insert:\n    - id: unit",
+    };
+    return Response.json({ type: "file", path, encoding: "base64", content: Buffer.from(files[path]).toString("base64") });
+  });
+  const copy = async () => ({ ...await writeCopy({ repository: "author/tools" }), command: "" });
+  for (const install of [command, "dsh plugin add github:author/tools"]) {
+    const { item } = await prepareAdmission(source, ["office"], fixture(install, install === command ? "" : "packages/other"), copy);
+    assert.equal(item.fields.install?.command, install);
+    assert.equal(item.mapping.npm.name, null);
+    assert.match(item.mapping.npm.note, /other\/tools/);
+    assert.deepEqual(item.fields.aliases, []);
+    if (install === command) assert.ok(item.reason.includes("/blob/" + sha + "/packages/unit/unit.yml"));
+  }
+  await assert.rejects(prepareAdmission({ ...source, npmPackage: name }, ["office"], fixture(command), copy), /NPM_MAPPING_CONFLICT/);
+  await assert.rejects(prepareAdmission(source, ["office"], fixture("dsh plugin add " + name), copy), /NPM_MAPPING_CONFLICT/);
+  await assert.rejects(prepareAdmission(source, ["office"], fixture(command), async () =>
+    ({ ...await copy(), command: "dsh plugin add " + name })), /安装命令/);
+});

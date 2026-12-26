@@ -64,3 +64,66 @@ test("provider CLI installation must match the published executable and the DSH 
   assert.equal(await providerCliInstall(input, { ...pkg, bin: { aiwg: "other.mjs" } }), null);
   assert.equal(await providerCliInstall({ ...input, read: async () => null }, pkg), null);
 });
+
+test("source installer binds a local link to one checked-out DSH bundle without running shell code", async () => {
+  const command = "./scripts/install.sh";
+  const script = [
+    'PLUGIN="$ROOT/packages/panel"',
+    '(cd "$ROOT" && pnpm exec dsh plugin --profile web add -w "@example/panel@link:$PLUGIN" >/dev/null)',
+  ].join("\n");
+  const files = {
+    "scripts/install.sh": script,
+    "packages/panel/package.json": JSON.stringify({ name: "@example/panel", dsh: { bundle: { patch: "./panel.yml" } } }),
+    "packages/panel/panel.yml": "- insert:\n    - id: panel",
+  };
+  const guide = "DeepSeek Harness\n" + command;
+  const install = await resolveExtensionInstall(material(guide, files));
+  assert.equal(install?.command, command);
+  assert.deepEqual(install?.files, Object.keys(files));
+  const direct = material(guide, { ...files, "scripts/install.sh": "dsh plugin add -w ./packages/panel" });
+  assert.deepEqual(await resolveExtensionInstall(direct), install);
+  for (const other of [guide + " && echo hi", command, guide.replace("scripts", "../scripts")])
+    assert.equal(await resolveExtensionInstall(material(other, files)), null);
+  assert.equal(await resolveExtensionInstall(material(guide, files, "packages/panel")), null);
+  for (const body of [script.replace("packages", ".."), script.replace("$PLUGIN", "$OTHER"),
+    script.replace("@link:$PLUGIN", "@latest"), script + "\n" + script, "# " + script.replace("\n", "\n# ")])
+    assert.equal(await resolveExtensionInstall(material(guide, { ...files, "scripts/install.sh": body })), null);
+  await assert.rejects(resolveExtensionInstall(material(guide, { ...files, "scripts/install.sh": script.replace("@example", "@other") })), /清单/);
+  await assert.rejects(resolveExtensionInstall(material(guide, { ...files, "packages/panel/panel.yml": "" })), /补丁/);
+});
+
+const panelAdd = "dsh plugin add ./packages/panel";
+function installer(script: string) {
+  return resolveExtensionInstall(material("DeepSeek Harness\n./install.sh", {
+    "install.sh": script,
+    "packages/panel/package.json": JSON.stringify({ name: "panel", dsh: { bundle: { patch: "panel.yml" } } }),
+    "packages/panel/panel.yml": "- insert:\n    - id: panel",
+  }));
+}
+
+test("installer rejects here-document text as installation evidence", async () => {
+  for (const header of ["cat <<EOF", "cat <<-'EOF'", 'cat >guide <<"EOF"']) {
+    assert.equal(await installer([header, panelAdd, "EOF"].join("\n")), null);
+  }
+});
+
+test("installer rejects an unreachable command after exit", async () => {
+  for (const stop of ["exit 0", "  exit 1 # aborted", "echo done; exit 0"]) {
+    assert.equal(await installer(stop + "\n" + panelAdd), null);
+  }
+});
+
+test("installer does not resolve a changed working directory against the repository root", async () => {
+  for (const move of ["cd tools", 'cd "$ROOT/tools"', "pushd tools", "echo start && cd tools"]) {
+    assert.equal(await installer(move + "\n" + panelAdd), null);
+  }
+});
+
+test("installer distinguishes a helper exit, here-string and isolated subshell from main script changes", async () => {
+  const script = [
+    "fail_pair() {", "  exit 1", "}", '# exit 0', 'read -r name <<< "$NAME"',
+    '(cd "$ROOT" && pnpm install)', panelAdd, "exit 0",
+  ].join("\n");
+  assert.equal((await installer(script))?.command, "./install.sh");
+  assert.equal(await installer("example() {\n" + panelAdd + "\n}"), null);
+});

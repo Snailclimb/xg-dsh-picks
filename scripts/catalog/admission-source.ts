@@ -116,24 +116,27 @@ export async function prepareAdmission(source: ListedSource, categories: string[
   } };
   let provider: ExtensionInstall | null = null;
   let verifiedNpm: string | null = null;
+  let unrelatedNpm: string | null = null;
   let nonBundlePackage = false;
   if (pkgName.success) {
     const latest = await optionalJson(http, new URL(npmUrl(pkgName.data).href + "/latest"));
     if (latest) {
       const repositoryUrls = [source.repositoryUrl, repo.canonicalRepositoryUrl];
       const registry = parseNpmRepository(z.object({ repository: z.unknown() }).parse(latest).repository);
-      if (registry && registry.directory === subpath && !repositoryUrls.some(url => url.toLowerCase() === registry.repositoryUrl.toLowerCase())) {
+      const nameMatches = z.object({ name: z.literal(pkgName.data) }).safeParse(latest).success;
+      if (registry && !repositoryUrls.some(url => url.toLowerCase() === registry.repositoryUrl.toLowerCase())) {
         const oldSlug = repoSlug(registry.repositoryUrl)!;
         const previous = await optionalJson(http, githubUrl("repos", ...oldSlug.split("/")));
         if (previous && parseRepository(previous).repoId === repo.repoId) repositoryUrls.push(registry.repositoryUrl);
+        else if (previous && !source.npmPackage && nameMatches)
+          unrelatedNpm = pkgName.data + " → " + registry.repositoryUrl + (registry.directory ? "/" + registry.directory : "");
       }
-      const registryMatches = registry?.directory === subpath &&
-        repositoryUrls.some(url => url.toLowerCase() === registry.repositoryUrl.toLowerCase()) &&
-        z.object({ name: z.literal(pkgName.data) }).safeParse(latest).success;
+      const registryMatches = nameMatches && registry?.directory === subpath &&
+        repositoryUrls.some(url => url.toLowerCase() === registry.repositoryUrl.toLowerCase());
       if (!manifest?.dsh?.bundle?.patch && registryMatches) {
         provider = await providerCliInstall(installMaterial, latest);
         nonBundlePackage = !provider;
-      } else {
+      } else if (!unrelatedNpm) {
         const checked = parseNpmLatest(latest, { name: pkgName.data, directory: subpath, repositoryUrls });
         if (!manifest?.dsh?.bundle?.patch) throw new Error("作者当前 package.json 缺少 npm 声明的 DSH 安装入口");
         verifiedNpm = checked.name;
@@ -144,7 +147,7 @@ export async function prepareAdmission(source: ListedSource, categories: string[
   const mapping: Admission["mapping"] = { repositoryUrl: repo.canonicalRepositoryUrl, repoId: repo.repoId, subpath,
     files: [...(doc ? [posix.basename(doc.path)] : []), ...(pkgFile ? ["package.json"] : [])],
     npm: verifiedNpm ? { state: "confirmed", name: verifiedNpm, note: "已核对作者清单与 registry 安装单元", checkedAt: date } :
-      { state: "unknown", name: null, note: "按作者仓库安装，未核实 npm 映射", checkedAt: date } };
+      { state: "unknown", name: null, note: unrelatedNpm ? "已排除异仓同名 npm 包：" + unrelatedNpm : "按作者仓库安装，未核实 npm 映射", checkedAt: date } };
   if (verifiedNpm && verifiedNpm !== source.npmPackage) await precheck?.({ id, mapping, names: [verifiedNpm] });
   const blob = (path: string) => repo.canonicalRepositoryUrl + "/blob/" + sha + "/" + path.split("/").map(encodeURIComponent).join("/");
   const extension = provider ?? await resolveExtensionInstall(installMaterial);
@@ -162,6 +165,7 @@ export async function prepareAdmission(source: ListedSource, categories: string[
   let installDoc = extension?.document ?? doc;
   let documentedCommand = commandLines(installDoc?.text ?? "").find(matchesUnit);
   if (!extension && !documentedCommand) {
+    if (unrelatedNpm) throw new SourceError("NPM_MAPPING_CONFLICT");
     const treeUrl = githubUrl(...root, "git", "trees", sha);
     treeUrl.searchParams.set("recursive", "1");
     const tree = z.object({ truncated: z.literal(false), tree: z.array(z.object({ type: z.string(), path: z.string() })) })
